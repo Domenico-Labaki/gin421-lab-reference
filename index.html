@@ -122,8 +122,8 @@ details[open]::details-content{block-size:auto;opacity:1}
 ::view-transition{pointer-events:none}
 ::view-transition-group(*){animation-duration:.24s;animation-timing-function:var(--ease)}
 ::view-transition-old(*),::view-transition-new(*){animation-duration:.16s}
-::view-transition-new(reference):only-child{animation:slide-in .23s var(--ease)}
-::view-transition-old(reference):only-child{animation:slide-in .16s ease-in reverse}
+::view-transition-new(reference):only-child{animation:slide-in .23s var(--ease) both}
+::view-transition-old(reference):only-child{animation:slide-in .16s ease-in reverse both}
 @keyframes slide-in{from{opacity:0;transform:translateX(12px)}}
 @keyframes settle{from{opacity:.55;transform:scale(.965)}}
 @keyframes turn-in{from{opacity:.4;transform:rotate(-30deg) scale(.85)}}
