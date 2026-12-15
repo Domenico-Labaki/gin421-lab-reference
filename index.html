@@ -1415,7 +1415,7 @@ function installShell(){
         follow()
     }
     const commands=[
-        ['help / commands','List every command.',help],
+        ['help','List every command.',help],
         ['labs','List labs and exercise counts.',()=>order.forEach((n,i)=>print((i+1)+' · '+groups[n][0]+' ('+groups[n][2].length+')'))],
         ['open N [exercise]','Jump to a lab, e.g. open 2 1.',openLab],
         ['color NAME','Red, amber, green, cyan or purple.',color],
@@ -1428,8 +1428,8 @@ function installShell(){
         ['call','Play the full 18-second recording.',()=>print(previewCall?previewCall():'Audio unavailable.')],
         ['kill penguins','Remove all floating penguins.',()=>{$('#depths').replaceChildren();print('Colony cleared.')}],
         ['add [N]','Add penguins, up to 40 total.',add],
-        ['pdf / export pdf','Download the complete Den guide.',pdf],
-        ['game / extra fizz, extra smint','Play Extra Fizz, Extra Smint.',play],
+        ['pdf','Download the complete Den guide.',pdf],
+        ['game','Play Extra Fizz, Extra Smint.',play],
         ['clear','Clear terminal output.',()=>log.replaceChildren()],
         ['close','Close terminal (Esc).',()=>shell.close()],
         ['exit','Leave the Den and reload the guide.',()=>location.reload()],
@@ -1438,7 +1438,7 @@ function installShell(){
         }]
     ]
     const actions=new Map()
-    for(const [syntax,,run] of commands)for(const alias of syntax.split(' / '))actions.set(alias.replace(/ (?:NAME|N|\[).*$/,''),run)
+    for(const [syntax,,run] of commands)actions.set(syntax.replace(/ (?:NAME|N|\[).*$/,''),run)
     function follow(){
         tty.scrollTop=tty.scrollHeight
     }
