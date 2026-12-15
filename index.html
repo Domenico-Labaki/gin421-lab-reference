@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/vhK+z1F9kfgqipYI9G+6BU9itDU9HouqWQBS4gaDxM=' 'sha256-D/n2mB+X7jFSd/QjeVizTxWXGYifoSOMyo4TK8RgOow='; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src https://gin421-arcade-api.domenicolabaki.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GIN421 Operating Systems Lab Guide</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/vhK+z1F9kfgqipYI9G+6BU9itDU9HouqWQBS4gaDxM=' 'sha256-aG5JiFXTCJUDswKLnI8SIihElmuShEPDdqtYbmMgTGA='; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src https://gin421-arcade-api.domenicolabaki.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GIN421 Operating Systems Lab Guide</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--bg:#f0f4fa;--paper:#fff;--ink:#122640;--muted:#566b84;--line:#dce4ee;--blue:#075cac;--given:#f5f7fb;--added:#def5f0;--green:#08745f;--kw:#8441aa;--str:#a04021;--glass:#ffffffbc;--shadow:0 5px 22px #15396609,0 1px 3px #15396609}
@@ -1569,6 +1569,10 @@ function installArcade({print,input,form,log,follow,play,back,shell}){
     const endpoint='https://gin421-arcade-api.domenicolabaki.workers.dev'
     const supported=Boolean(endpoint&&location.protocol!=='file:'&&window.indexedDB&&window.isSecureContext)
     let player=null,mode='',busy=false,secret='',epoch=0,db,activeKey,localBest=0
+    let night=false
+    const prefix=()=>night?'night/':''
+    const label=()=>night?'NIGHT SHIFT':'EXTRA FIZZ'
+    const localKey=()=>night?'nightBest':'localBest'
     const prompt=form.querySelector('span'),normal=prompt.textContent
     const muted='LOCAL MODE · RANKING UNAVAILABLE'
     const password=document.createElement('input')
@@ -1622,7 +1626,7 @@ function installArcade({print,input,form,log,follow,play,back,shell}){
         SimpleWebAuthnBrowser.WebAuthnAbortService?.cancelCeremony()
     }
     function menu(){
-        print('ARCADE  /  EXTRA FIZZ','arcHead')
+        print('ARCADE  /  '+label(),'arcHead')
         print('[1] New player     [2] Recover player     [3] Local play')
         set('menu')
     }
@@ -1664,21 +1668,21 @@ function installArcade({print,input,form,log,follow,play,back,shell}){
         catch{if(activeKey)activeKey.querySelector('small').textContent='Select the key and copy it manually.  [Enter] Continue'}
     }
     function summary(){
-        print('PLAYER  /  '+player.name,'arcHead')
+        print(label()+'  /  '+player.name,'arcHead')
         print('PERSONAL BEST   '+player.best+'     WORLD RANK   '+(player.rank?'#'+player.rank:'—'))
     }
     function launch(){
         set()
         if(player)summary()
         else print(muted)
-        play(false)
+        play(night)
     }
     async function load(){
         if(!supported)return null
         const saved=await storage('user')
         if(!saved)return null
         try{
-            const profile=await api('profile',null,saved.token)
+            const profile=await api(prefix()+'profile',null,saved.token)
             const current={...profile,token:saved.token}
             restoreRuns(current).catch(()=>{})
             return current
@@ -1734,7 +1738,7 @@ function installArcade({print,input,form,log,follow,play,back,shell}){
         if(busy)return
         const raw=(mode==='key'?password:input).value.trim()
         input.value=password.value=''
-        if(mode==='offline'){set();if(raw==='3'){player=null;launch()}else if(raw==='game')begin();return}
+        if(mode==='offline'){set();if(raw==='3'){player=null;launch()}else if(raw==='game')begin(night);return}
         if(mode==='reveal'){
             if(raw.toLowerCase()==='c')return copy()
             wipe()
@@ -1760,42 +1764,55 @@ function installArcade({print,input,form,log,follow,play,back,shell}){
             return run(id=>authenticate('register',{name:raw},id))
         }
     }
-    function begin(){
+    function begin(city=false){
+        night=city
         return run(async id=>{
-            localBest=await storage('localBest').catch(()=>0)||0
+            localBest=await storage(localKey()).catch(()=>0)||0
             if(!supported){player=null;return launch()}
             try{
                 player=await load()
-                if(!player)await api('leaderboard')
+                if(!player)await api(prefix()+'leaderboard')
             }catch{player=null;if(epoch===id)launch();return}
             if(epoch!==id)return
             if(player)launch()
             else menu()
         })
     }
-    function leaderboard(){
+    function leaderboard(only=false){
         return run(async id=>{
-            if(!endpoint){print(muted);return}
-            const list=await api('leaderboard')
-            player=await load()
-            if(epoch!==id)return
-            const box=print('','board')
-            function row(value,style=''){
-                const el=document.createElement('div')
-                el.textContent=value
-                el.className=style
-                box.append(el)
+            if(!supported){print(muted);return}
+            const saved=await storage('user').catch(()=>null)
+            for(const city of only?[night]:[false,true]){
+                const path=city?'night/':''
+                const list=await api(path+'leaderboard')
+                const mine=saved?await api(path+'profile',null,saved.token).catch(()=>null):null
+                if(epoch!==id)return
+                showBoard(city?'NIGHT SHIFT':'EXTRA FIZZ',list,mine)
             }
-            row('EXTRA FIZZ  /  WORLD TOP 10','arcHead')
-            if(!list.length)row('No verified runs yet.')
-            for(const r of list)row(String(r.rank).padStart(2,'0')+'  '+r.name.padEnd(16)+' '+String(r.best).padStart(6)+(player?.name===r.name?' ◀':''),'rank'+r.rank+(player?.name===r.name?' mine':''))
-            if(player)row('YOU  '+(player.rank?'#'+player.rank:'—')+'  /  '+player.best,'arcHead')
         })
     }
+    function showBoard(title,list,player){
+        const box=print('','board')
+        function row(value,style=''){
+            const el=document.createElement('div')
+            el.textContent=value
+            el.className=style
+            box.append(el)
+        }
+        row(title+'  /  WORLD TOP 10','arcHead')
+        if(!list.length)row('No verified runs yet.')
+        for(const r of list)row(String(r.rank).padStart(2,'0')+'  '+r.name.padEnd(16)+' '+String(r.best).padStart(6)+(player?.name===r.name?' ◀':''),'rank'+r.rank+(player?.name===r.name?' mine':''))
+        if(player)row('YOU  '+(player.rank?'#'+player.rank:'—')+'  /  '+player.best,'arcHead')
+    }
     const commands=[
-        ['game','Play Extra Fizz, Extra Smint.',begin],
-        ['leaderboard','Show the global top ten.',leaderboard],
-        ['profile','Show your best and rank.',()=>run(async id=>{player=await load();if(id===epoch)player?summary():print('No player signed in.')})],
+        ['game','Play Extra Fizz, Extra Smint.',()=>begin(false)],
+        ['leaderboard','Show the top 10 for each game.',()=>leaderboard()],
+        ['profile','Show your best and rank.',()=>run(async id=>{player=await load()
+            if(id!==epoch)return
+            if(!player)return print('No player signed in.')
+            summary()
+            const other=await api((night?'':'night/')+'profile',null,player.token)
+            if(id===epoch)print((night?'EXTRA FIZZ':'NIGHT SHIFT')+'  /  BEST '+other.best+'  /  RANK '+(other.rank?'#'+other.rank:'—'))})],
         ['recover','Restore a player.',()=>supported?recovery():print(muted)],
         ['logout','Sign out on this browser.',()=>run(async()=>{
             const saved=await storage('user')
@@ -1807,11 +1824,12 @@ function installArcade({print,input,form,log,follow,play,back,shell}){
     ]
     function status(){return player?'RANKED  /  '+player.name:'LOCAL MODE - RANKING UNAVAILABLE'}
     async function start(){
-        if(player)try{
-            const ticket=await api('game/start',{},player.token)
-            return {...ticket,user:player,status:status(),chain:Promise.resolve()}
+        const user=player,route=prefix(),key=localKey()
+        if(user)try{
+            const ticket=await api(route+'game/start',{},user.token)
+            return {...ticket,route,user,status:'RANKED / '+user.name,chain:Promise.resolve()}
         }catch{}
-        return {seed:crypto.getRandomValues(new Uint32Array(1))[0]||1,status:'LOCAL MODE - RANKING UNAVAILABLE'}
+        return {key,seed:crypto.getRandomValues(new Uint32Array(1))[0]||1,status:'LOCAL MODE - RANKING UNAVAILABLE'}
     }
     const sending=new Set()
     async function restoreRuns(user){
@@ -1825,7 +1843,7 @@ function installArcade({print,input,form,log,follow,play,back,shell}){
             try{
                 for(const part of job.parts){
                     const reply=await api(part.path,part.body,user.token)
-                    if(reply.best>=user.best)Object.assign(user,reply)
+                    if(part.path.startsWith('night/')===night&&reply.best>=user.best)Object.assign(user,reply)
                 }
                 await storage(key,null,true)
             }catch(e){
@@ -1836,13 +1854,13 @@ function installArcade({print,input,form,log,follow,play,back,shell}){
     function submit(round,inputs,s){
         const final=s.lives===0,score=s.score
         if(!round.id){
-            if(final){localBest=Math.max(localBest,score);storage('localBest',localBest).catch(()=>{})}
+            if(final){localBest=Math.max(localBest,score);storage(round.key,localBest).catch(()=>{})}
             return
         }
         if(round.failed)return
         if(final)round.status='VERIFYING SCORE...'
         const body={id:round.id,tick:s.tick-inputs.length,inputs}
-        const path=final?'game/finish':'game/checkpoint'
+        const path=round.route+(final?'game/finish':'game/checkpoint')
         const key='finish:'+round.id
         round.parts??=[]
         round.parts.push({path,body})
@@ -1880,7 +1898,7 @@ function installArcade({print,input,form,log,follow,play,back,shell}){
             }
         })
     }
-    return {commands,submitPrompt,cancel,copy,active:()=>busy||mode,masked:()=>mode==='key',revealing:()=>mode==='reveal',start,submit,status,best:r=>r?.user?.best??localBest,board:()=>{back();leaderboard()}}
+    return {commands,begin,submitPrompt,cancel,copy,active:()=>busy||mode,masked:()=>mode==='key',revealing:()=>mode==='reveal',start,submit,status,best:r=>r?(r.user?.best??localBest):(player?.best??localBest),board:()=>{back();leaderboard(true)}}
 }
 
 const arcadeLetters=(()=>{
@@ -2247,8 +2265,11 @@ function fizzGame(canvas,best,arcade){
         return best
     }}
 }
-function swingGame(canvas,best){
-    const ctx=canvas.getContext('2d',{alpha:false})
+function swingGame(canvas,best=0,arcade){
+    const headless=!canvas,segment=360
+    let ticketInfo,session,tick=0,inputs=[],events='',analog=0,shownStatus
+    const controls=['a','d','w','s',' ','shift','z','x','c']
+    const ctx=canvas?.getContext('2d',{alpha:false})
     const {sin,cos,abs,min,max,floor,round,hypot,sqrt}=Math
     const clamp=(v,a,b)=>min(b,max(a,v)),mod=(a,b)=>((a%b)+b)%b
     const noise=n=>mod(sin(n*71.133+67)*8761,1)
@@ -2280,7 +2301,7 @@ function swingGame(canvas,best){
         ['#934647','#5b2e40','#301833','#ff8a4b','#ffd787','#bd6759'],
         ['#493255','#2d2141','#14132c','#fa5492','#94ebfc','#885778']
     ].map(row=>row.map(paint))
-    const textures=walls.map((pal,style)=>[0,1].map(side=>{
+    const textures=headless?[]:walls.map((pal,style)=>[0,1].map(side=>{
         const map=new Uint16Array(128*128)
         for(let j=0;j<128;j++)for(let i=0;i<128;i++){
             const u=i%16,v=j%16,n=noise(floor(i/16)*79+floor(j/16)+style*31)
@@ -2304,8 +2325,8 @@ function swingGame(canvas,best){
         return map
     }))
     const roofColor=paint('#4a3756'),rim=paint('#ffac7c'),stripe=paint('#d3968f'),asphalt=paint('#28223c'),walkway=paint('#78516a'),lane=paint('#eea647')
-    const road=new Uint16Array(352*352)
-    for(let z=0;z<352;z++)for(let x=0;x<352;x++){
+    const road=headless?null:new Uint16Array(352*352)
+    if(!headless)for(let z=0;z<352;z++)for(let x=0;x<352;x++){
         const u=min(x,352-x)/4,v=min(z,352-z)/4,a=min(u,v),b=max(u,v)
         let col=asphalt
         if(a>10)col=a<10.5?stripe:walkway
@@ -2329,11 +2350,10 @@ function swingGame(canvas,best){
         ctx.imageSmoothingEnabled=false
         drawnMode=null
     }
-    const observer=new ResizeObserver(resize)
-    observer.observe(canvas)
-    resize()
+    const observer=headless?null:new ResizeObserver(resize)
+    if(canvas){observer.observe(canvas);resize()}
     function prism(x,y,z,w,h,d,col,style=-1){
-        return {x,z,l:x-w/2,r:x+w/2,b:z-d/2,f:z+d/2,y,top:y+h,col:paint(col),style}
+        return {x,z,l:x-w/2,r:x+w/2,b:z-d/2,f:z+d/2,y,top:y+h,col:headless?0:paint(col),style}
     }
     function block(i,j){
         const id=i+','+j
@@ -2443,7 +2463,8 @@ function swingGame(canvas,best){
         if(cell===i+','+j)return
         cell=i+','+j
         local=[];solid=[];hooks=[];crooks=[]
-        for(let u=i-5;u<=i+5;u++)for(let v=j-5;v<=j+5;v++){
+        const radius=headless?2:5
+        for(let u=i-radius;u<=i+radius;u++)for(let v=j-radius;v<=j+radius;v++){
             const b=block(u,v)
             local.push(b)
             if(abs(i-u)<=2&&abs(j-v)<=2){
@@ -2599,12 +2620,13 @@ function swingGame(canvas,best){
     function reset(){
         pulses=[];danger=null;bonus=nextCast=0
         accumulator=0
+        keys.clear();events="";analog=0;tick=0;inputs=[]
         p={x:1,y:66,z:-32,vx:0,vy:1,vz:25,yaw:0}
         nextDash=age=distance=foes=inv=hit=turn=ttl=impact=tilt=walk=0
         lean=land=launch=runWeight=grip=wallTime=stagger=air=0
         web=dash=cast=move=wallNormal=null
         ground=wall=held=false;side=-1;handed=1;health=3
-        cell='';sparks=[];blocks.clear();defeated.clear();refresh();aim=choose()
+        cell='';sparks=[];blocks.clear();defeated.clear();if(!headless){refresh();aim=choose()}
     }
     function say(s,t=.95){notice=s;ttl=t}
     function attach(){
@@ -2624,7 +2646,7 @@ function swingGame(canvas,best){
         launch=0
         if(ground||wall){
             p.vy=max(p.vy,12)
-            p.vx+=sin(p.yaw)*6;p.vz+=cos(p.yaw)*6
+            p.vx+=dx*6/len;p.vy+=dy*6/len;p.vz+=dz*6/len
         }
         ground=wall=false
     }
@@ -2763,10 +2785,16 @@ function swingGame(canvas,best){
             const vx=p.vx*cos(angle)+p.vz*sin(angle)
             const vz=p.vz*cos(angle)-p.vx*sin(angle)
             const drag=Math.exp(-dt*(brake?1.45:.018))
-            const burst=web?max(0,1-web.duration/.18):0
-            const force=(gas?max(0,1-horizontal/46)*(web?15:7):0)+burst*84*clamp((54-horizontal)/12,0,1)
+            const force=gas?max(0,1-horizontal/46)*(web?15:7):0
             p.vx=vx*drag+sx*force*dt
             p.vz=vz*drag+sz*force*dt
+            if(web&&web.duration<.18){
+                const dx=web.x-p.x,dy=web.y-p.y-2,dz=web.z-p.z
+                const len=max(.001,hypot(dx,dy,dz))
+                const closing=(p.vx*dx+p.vy*dy+p.vz*dz)/len
+                const pull=84*(1-web.duration/.18)*clamp((54-closing)/12,0,1)*dt/len
+                p.vx+=dx*pull;p.vy+=dy*pull;p.vz+=dz*pull
+            }
             if(horizontal>48&&nextDash-age<.65){
                 const scale=follow(horizontal,48,3.5,dt)/horizontal
                 p.vx*=scale;p.vz*=scale
@@ -3136,6 +3164,8 @@ function swingGame(canvas,best){
             return {x,w,key:[' ','z','x','c'][i]}
         })
         if(mode==='run'){
+            rect(7,web?68:56,76,12,ink)
+            text(ticketInfo?.id?'RANKED':ticketInfo?'LOCAL':'SYNC',12,web?70:58,ticketInfo?.id?mint:yellow,1,1)
             radar()
             const speed=round(hypot(p.vx,p.vz,p.vy)*3.6)
             rect(7,30,76,26,'#100f26e6')
@@ -3157,6 +3187,10 @@ function swingGame(canvas,best){
             return
         }
         const a=10,y=34
+        const status=(ticketInfo?.status||(mode==='ready'?arcade.status():'CONNECTING...')).replace('WORLD RANK ','RANK #')
+        rect(a,y+112,221,28,ink)
+        text(status,a+10,y+117,mint)
+        text(mode==='paused'?'ESC RETURN TO TERMINAL':'L WORLD LEADERBOARD',a+10,y+129,white)
         rect(a+3,y+3,221,108,red);rect(a,y,221,108,ink)
         text(mode==='ready'?'MANHATTAN  /  OPEN CITY':'BEST '+best+'  /  '+points()+' PTS',a+10,y+9,mint)
         const title=mode==='ready'?'NIGHT SHIFT':mode==='over'?'RUN OVER':'PAUSED'
@@ -3176,18 +3210,42 @@ function swingGame(canvas,best){
             stroke(sx,sy,sx+(sx-mid)*.09,sy+(sy-horizon)*.09,1,'#ffd6a85c')
         }
     }
+    // Each tick stores steering (000–200) followed by ordered key presses (0–9) and releases (a–j).
+    function simulate(sample){
+        turn=Number(sample.slice(0,3))/100-1
+        for(const code of sample.slice(3)){
+            const index=parseInt(code,20),k=controls[index%10]
+            if(index<10)press(k)
+            else up(k)
+        }
+        step(1/120)
+        tick++
+    }
+    function advance(){
+        const sample=String(100+analog).padStart(3,'0')+events
+        events=''
+        simulate(sample)
+        inputs.push(sample)
+        if(inputs.length===segment||!health){
+            const batch=inputs,state={tick,score:points(),lives:health}
+            inputs=[]
+            session.then(ticket=>arcade.submit(ticket,batch,state))
+        }
+    }
     function draw(now){
         const dt=clamp((now-last)/1000,0,.1)
         last=now
         if(mode==='run'){
             accumulator+=dt
             while(accumulator>=1/120&&mode==='run'){
-                step(1/120)
+                advance()
                 accumulator-=1/120
             }
             if(!held)aim=choose()
         }
-        if(mode==='run'||drawnMode!==mode){
+        if(mode==='over'&&ticketInfo?.user)best=ticketInfo.user.best
+        if(mode==='run'||drawnMode!==mode||shownStatus!==ticketInfo?.status){
+            shownStatus=ticketInfo?.status
             world();boostLines();actors();drawPulses();ui()
             drawnMode=mode
         }
@@ -3195,14 +3253,20 @@ function swingGame(canvas,best){
     }
     function pause(){
         if(mode==='run')mode='paused'
-        keys.clear();turn=0
-        if(fingers.size){fingers.clear();release()}
+        events='';analog=0
+        controls.forEach((k,i)=>{if(keys.has(k)||k===' '&&held)events+=(10+i).toString(20)})
+        fingers.clear()
     }
     function blur(){
         pause()
-        release()
     }
-    function press(k){
+    function input(k,down=true){
+        if(k==='l')return mode==='ready'||mode==='over'?arcade.board():undefined
+        const index=controls.indexOf(k)
+        if(!down){
+            if(mode==='run'&&index>=0&&events.length<18)events+=(index+10).toString(20)
+            return
+        }
         if(k==='p'){
             if(mode==='run')pause()
             else if(mode==='paused')mode='run'
@@ -3211,8 +3275,16 @@ function swingGame(canvas,best){
         if(mode==='paused'){mode='run';return}
         if(mode!=='run'){
             reset();mode='run'
+            ticketInfo=null
+            const pending=arcade.start()
+            session=pending
+            pending.then(ticket=>{if(session===pending)ticketInfo=ticket})
             if(k==='enter')return
         }
+        if(index>=0&&events.length<18)events+=String(index)
+    }
+    function press(k){
+        if(keys.has(k))return
         keys.add(k)
         if((k===' '||k==='shift')&&keys.has(' ')&&keys.has('shift')&&!ground&&!wall){
             airDash()
@@ -3232,31 +3304,62 @@ function swingGame(canvas,best){
     const map={arrowleft:'a',arrowright:'d',arrowup:'w',arrowdown:'s'}
     function key(e){
         const code=e.key.toLowerCase(),k=map[code]||code
-        if(!['a','w','s','d',' ','z','x','c','shift','p','enter'].includes(k))return
+        if(!['a','w','s','d',' ','z','x','c','shift','p','enter','l'].includes(k))return
         e.preventDefault()
-        if(!e.repeat)press(k)
+        if(!e.repeat)input(k)
     }
-    function keyup(e){const k=e.key.toLowerCase();up(map[k]||k)}
+    function keyup(e){const k=e.key.toLowerCase();input(map[k]||k,false)}
     function pointer(e){
         const r=canvas.getBoundingClientRect()
         return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]
     }
+    if(headless){
+        return (saved,samples)=>{
+            reset();mode='run'
+            if(saved){
+                ({p,age,distance,foes,health,inv,web,held,side,turn,ground,wall,hit,wallNormal,wallTime,stagger,move,handed,nextDash,pulses,bonus,nextCast,tick}=saved)
+                keys.clear()
+                for(const k of saved.keys)keys.add(k)
+                for(const id of saved.defeated)defeated.add(id)
+                blocks.clear();cell=''
+                for(const e of saved.enemies){
+                    const [i,j]=e.id.replace(/s$/,'').split(',').map(Number)
+                    Object.assign(block(i,j).enemies.find(o=>o.id===e.id),e)
+                }
+                refresh()
+                const target=id=>[...blocks.values()].flatMap(b=>b.enemies).find(e=>e.id===id)
+                cast=saved.cast&&target(saved.cast)
+                dash=saved.dash&&{...saved.dash,e:target(saved.dash.e)}
+                danger=saved.danger&&{...saved.danger,e:target(saved.danger.e)}
+                if(danger&&!danger.e)danger=null
+            }
+            if(!saved)refresh()
+            for(const sample of samples){
+                if(!health)return null
+                simulate(sample)
+            }
+            const enemies=[...blocks.values()].flatMap(b=>b.enemies.filter(e=>e.hp!==2||e.stun||e.windup||e===cast||e===dash?.e||e===danger?.e))
+            return {p,age,distance,foes,health,inv,web,held,side,turn,ground,wall,hit,wallNormal,wallTime,stagger,move,handed,nextDash,pulses,bonus,nextCast,tick,
+                enemies,keys:[...keys],defeated:[...defeated],cast:cast?.id,dash:dash&&{...dash,e:dash.e.id},danger:danger&&{...danger,e:danger.e.id},score:points()}
+        }
+    }
     canvas.onpointerdown=e=>{
         e.preventDefault();canvas.focus();canvas.setPointerCapture(e.pointerId)
         const [x,y]=pointer(e)
+        if((mode==='ready'||mode==='over')&&x>=10&&x<=231&&y>=146&&y<174)return arcade.board()
         if(mode==='run'&&x>W-85&&y<108){pause();return}
         const k=y>=H-26?buttons.find(b=>x>=b.x&&x<b.x+b.w)?.key||' ':' '
         if(k===' '&&held){if(mode==='paused')mode='run';return}
         fingers.set(e.pointerId,{x,k})
-        press(k)
+        input(k)
     }
     canvas.onpointermove=e=>{
         const f=fingers.get(e.pointerId)
-        if(f?.k===' ')turn=clamp((pointer(e)[0]-f.x)/48,-1,1)
+        if(f?.k===' ')analog=round(100*clamp((pointer(e)[0]-f.x)/48,-1,1))
     }
     canvas.onlostpointercapture=e=>{
         const f=fingers.get(e.pointerId)
-        if(f){up(f.k);if(f.k===' ')turn=0}
+        if(f){input(f.k,false);if(f.k===' ')analog=0}
         fingers.delete(e.pointerId)
     }
     window.addEventListener('keyup',keyup)
@@ -3271,7 +3374,7 @@ function swingGame(canvas,best){
         window.removeEventListener('blur',blur)
         document.removeEventListener('visibilitychange',blur)
         canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=null
-        return max(best,points())
+        return best
     }}
 }
 function installShell(){
@@ -3286,9 +3389,8 @@ function installShell(){
     city.id='city'
     city.hidden=true
     city.tabIndex=0
-    city.setAttribute('aria-label','New York web swing. Arrows to move and steer. Hold Space for one anchor. Release and press again for another with a speed boost. Shift to jump, Shift plus Space to dash forward in midair. Z to strike, X to dive kick, C to web stun. P to pause, Escape to return.')
+    city.setAttribute('aria-label','New York web swing. Arrows to move and steer. Hold Space for one anchor. Release and press again for another with a speed boost. Shift to jump, Shift plus Space to dash forward in midair. Z to strike, X to dive kick, C to web stun. P to pause, L for leaderboard before or after a run, Escape to return.')
     shell.append(city)
-    let cityBest=0
     const history=[],palette={red:355,amber:40,green:144,cyan:186,purple:272}
     const tint=document.createElement('style')
     document.head.append(tint)
@@ -3360,12 +3462,12 @@ function installShell(){
         button.textContent='← Back'
         button.setAttribute('aria-label','Back to terminal')
         screen.focus()
-        game=swing?swingGame(city,cityBest):fizzGame(canvas,arcade.best(),arcade)
+        game=swing?swingGame(city,arcade.best(),arcade):fizzGame(canvas,arcade.best(),arcade)
     }
     function back(){
         if(!game)return closeShell()
         if(city.hidden)best=game.stop()
-        else cityBest=game.stop()
+        else game.stop()
         shell.classList.remove('cityMode')
         city.hidden=true
         game=null
@@ -3394,7 +3496,7 @@ function installShell(){
         ['add [N]','Add penguins, up to 40 total.',add],
         ['pdf','Download the complete Den guide.',pdf],
         ...arcade.commands,
-        ['spiderman','Swing through 3D NYC and fight criminals.',()=>play(true)],
+        ['spiderman','Swing through 3D NYC and fight criminals.',()=>arcade.begin(true)],
         ['clear','Clear terminal output.',()=>log.replaceChildren()],
         ['exit','Clear and exit the terminal.',()=>{
             log.replaceChildren()

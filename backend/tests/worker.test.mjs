@@ -1,3 +1,4 @@
+import {swingGame} from '../../shared/night.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
@@ -7,6 +8,7 @@ import {hash,random} from '../src/auth.js'
 import {newFizz,fizzTick} from '../../shared/fizz-simulation.js'
 const sql=new DatabaseSync(':memory:')
 sql.exec(readFileSync(new URL('../migrations/0001_arcade.sql',import.meta.url),'utf8'))
+sql.exec(readFileSync(new URL('../migrations/0002_night.sql',import.meta.url),'utf8'))
 const DB={
     prepare(query){
         const stmt=sql.prepare(query)
@@ -89,4 +91,66 @@ test('key-only registration and recovery bind the validated identity and rotate 
     await call('profile',null,401,a.token)
     await call('auth/recover/start',{key:a.key},401)
     assert.equal((await call('profile',null,200,b.token)).name,name)
+})
+test('Night Shift verifies controls, third life, retries and independent ranks',async()=>{
+    const fizz=await call('leaderboard')
+    const {id}=await call('night/game/start',{})
+    const part={id,tick:0,inputs:['100']}
+    await call('night/game/finish',part,422)
+    await call('night/game/finish',{...part,score:500},400)
+    await call('night/game/finish',{...part,inputs:['999']},400)
+    await call('game/finish',{...part,inputs:[0]},410)
+    await call('night/game/checkpoint',{...part,inputs:Array(360).fill('100')},425)
+    sql.prepare('UPDATE night_runs SET started=? WHERE id=?').run(Date.now()-90000,id)
+    const samples=Array(3600).fill('100')
+    samples[0]='1002'
+    samples[720]='100c'
+    const replay=swingGame(null)
+    let lo=3240,hi=samples.length
+    while(lo<hi){
+        const mid=(lo+hi)>>1
+        if(replay(null,samples.slice(0,mid))?.health)lo=mid+1
+        else hi=mid
+    }
+    const expected=replay(null,samples.slice(0,lo))
+    assert.equal(expected.health,0)
+    for(let tick=0;tick<lo;tick+=360){
+        const inputs=samples.slice(tick,Math.min(lo,tick+360))
+        const final=tick+360>=lo
+        const path=final?'night/game/finish':'night/game/checkpoint'
+        const response=await call(path,{id,tick,inputs})
+        assert.deepEqual(await call(path,{id,tick,inputs}),response)
+        if(!final)assert.deepEqual(await call('night/leaderboard'),[])
+    }
+    assert.deepEqual(await call('night/leaderboard'),[{rank:1,name:'Alice',best:expected.score}])
+    assert.deepEqual(await call('night/profile'),{rank:1,name:'Alice',best:expected.score})
+    assert.deepEqual(await call('leaderboard'),fizz)
+})
+test('Night Shift replay preserves swings, dashes and steering across checkpoints',()=>{
+    const samples=Array(2160).fill('100')
+    for(let i=0;i<samples.length;i+=240){
+        samples[i]='1004'
+        samples[i+90]='1205'
+        samples[i+93]='125f'
+        samples[i+133]='100e'
+        samples[i+165]='1008i'
+    }
+    const full=swingGame(null)(null,samples)
+    let state=null
+    for(let i=0;i<samples.length;i+=360)
+        state=swingGame(null)(JSON.parse(JSON.stringify(state)),samples.slice(i,i+360))
+    assert.deepEqual(state.p,full.p)
+    assert.equal(state.score,full.score)
+    assert.equal(state.health,full.health)
+})
+test('a new web pulls along the 3D line to its fixed anchor',()=>{
+    for(const steer of ['000','200']){
+        const base=swingGame(null)(null,[steer]).p
+        const {p,web}=swingGame(null)(null,[steer+'4'])
+        const dx=web.x-1,dy=web.y-68,dz=web.z+32
+        const pull=.7/Math.hypot(dx,dy,dz)
+        assert.ok(Math.abs(p.vx-base.vx-dx*pull)<1e-9)
+        assert.ok(Math.abs(p.vy-base.vy-dy*pull)<1e-9)
+        assert.ok(Math.abs(p.vz-base.vz-dz*pull)<1e-9)
+    }
 })

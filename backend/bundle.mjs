@@ -7,6 +7,10 @@ const result=await build({absWorkingDir:new URL('..',import.meta.url).pathname,e
 const begin=html.indexOf('var FizzCore ='),end=html.indexOf('function installArcade(',begin)
 if(begin<0||end<=begin)throw Error('Missing bundle markers')
 html=html.slice(0,begin)+result.outputFiles[0].text+'\n'+html.slice(end)
+const night=readFileSync(new URL('../shared/night.mjs',import.meta.url),'utf8').replace(/^export /,'')
+const start=html.indexOf('function swingGame('),stop=html.indexOf('function installShell()',start)
+if(start<0||stop<=start)throw Error('Missing Night Shift markers')
+html=html.slice(0,start)+night+html.slice(stop)
 const address=process.env.ARCADE_URL||'https://gin421-arcade-api.domenicolabaki.workers.dev'
 if(new URL(address).origin!==address)throw Error('Expected an origin')
 html=html.replace(/const endpoint='[^']*'/,()=>`const endpoint='${address}'`).replace(/connect-src [^;]+;/,()=>`connect-src ${address};`)
