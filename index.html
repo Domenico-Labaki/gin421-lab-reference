@@ -1328,7 +1328,7 @@ function installShell(){
     const shell=document.createElement('dialog')
     shell.id='shell'
     shell.setAttribute('aria-label','Knoppix Den terminal')
-    shell.innerHTML='<div class="titlebar">'+icon('terminal')+'<strong>KNOPPIX DEN / TTY 01</strong><button aria-label="Close terminal">'+icon('close')+'</button></div><div id="tty"><div id="consoleLog" role="log"></div><form class="entry"><span>root@den:~#</span><textarea rows="1" enterkeyhint="send" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100"></textarea></form></div><canvas hidden tabindex="0" width="320" height="240" aria-label="Extra Fizz, Extra Smint"></canvas>'
+    shell.innerHTML='<div class="titlebar">'+icon('terminal')+'<strong>KNOPPIX DEN / TTY 01</strong><button aria-label="Close terminal">'+icon('close')+'</button></div><div id="tty"><div id="consoleLog" role="log"></div><form class="entry"><span>root@den:~#</span><textarea disabled rows="1" enterkeyhint="send" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100"></textarea></form></div><canvas hidden tabindex="0" width="320" height="240" aria-label="Extra Fizz, Extra Smint"></canvas>'
     body.append(shell)
     const tty=$('#tty'),log=$('#consoleLog'),form=$('#shell form'),input=$('#shell textarea'),canvas=$('#shell canvas'),title=$('#shell strong'),button=$('#shell button')
     const history=[],palette={red:355,amber:40,green:144,cyan:186,purple:272}
@@ -1365,7 +1365,7 @@ function installShell(){
     async function openLab(number,index='1'){
         const n=order[Number(number)-1],i=Number(index)-1
         if(!groups[n]?.[2][i]||tray.inert)return print('Use labs to check the lab and exercise numbers.')
-        shell.close()
+        closeShell()
         if(lab===-1)await enterLab(n,false)
         if(lab!==n||ex!==i)select(n,i)
     }
@@ -1403,7 +1403,7 @@ function installShell(){
         game=fizzGame(canvas,best)
     }
     function back(){
-        if(!game)return shell.close()
+        if(!game)return closeShell()
         best=game.stop()
         game=null
         canvas.hidden=true
@@ -1431,7 +1431,7 @@ function installShell(){
         ['pdf','Download the complete Den guide.',pdf],
         ['game','Play Extra Fizz, Extra Smint.',play],
         ['clear','Clear terminal output.',()=>log.replaceChildren()],
-        ['close','Close terminal (Esc).',()=>shell.close()],
+        ['close','Close terminal (Esc).',()=>closeShell()],
         ['exit','Leave the Den and reload the guide.',()=>location.reload()],
         ['shutdown','Shut down.',()=>{
             try{localStorage.setItem(haltKey,'1');location.reload()}catch{print('Browser storage is unavailable.')}
@@ -1439,6 +1439,11 @@ function installShell(){
     ]
     const actions=new Map()
     for(const [syntax,,run] of commands)actions.set(syntax.replace(/ (?:NAME|N|\[).*$/,''),run)
+    function closeShell(){
+        input.blur()
+        input.disabled=true
+        shell.close()
+    }
     function follow(){
         tty.scrollTop=tty.scrollHeight
     }
@@ -1496,6 +1501,7 @@ function installShell(){
         sequence=''
         hide()
         shell.showModal()
+        input.disabled=false
         input.focus()
         follow()
     },true)
