@@ -490,6 +490,7 @@ function box(name,source,sh=false){
 let id=copies.push(clean(source))-1
 let lines=source.split('\n').map((s,i)=>{
 let added=s.startsWith('+'),v=clean(s),h=hints.find(([a])=>v.includes(a))||(!sh?null:['','Run this in the lab directory on Linux.']),space=v.match(/^ */)[0],html=sh?esc(v.trimStart()):color(v.trimStart())
+if(v.startsWith('void Traite_Sig(int Numero)'))html=html.replace('Numero',note('Numero','When a signal arrives, the system passes its number to the handler registered with signal(). For example, Ctrl+C sends SIGINT (2), so Traite_Sig receives 2. You can name this parameter anything.'))
 return `<span class="line ${added?'add':''}" data-n="${i+1}">${space}${h?note(html,h[1]):html}</span>`
 }).join('')
 return `<div class="box"><div class="bar"><div class="row">${icon(sh?'terminal':'file')}${name}</div>${!sh?'<div class="key"><i></i>Given<i></i>Solution</div>':''}<button data-copy="${id}" aria-label="Copy ${name}">${icon('copy')}<span>Copy</span></button></div><pre><code>${lines}</code></pre></div>`
