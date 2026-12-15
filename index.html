@@ -1049,12 +1049,15 @@ function fizzGame(canvas,best){
     const white='#fff8e2',cyan='#6bfaff',red='#ff4465',ink='#080923',gold='#ffbc4d'
     const cola=['#692336','#a83c21','#dd6625','#ffab43','#ffe5a0']
     let state='ready',x=160,goal=160,mints=[],drops=[],pools=[],time=0,score=0,next=0,last=0,frame,lives=3,flash=0
+    let fires=[],nextGinger
     function start(){
         state='playing'
         x=goal=160
         mints=[]
         drops=[]
         pools=[]
+        fires=[]
+        nextGinger=3+rnd()*2
         lives=3
         time=score=next=flash=0
         last=performance.now()
@@ -1106,6 +1109,83 @@ function fizzGame(canvas,best){
     }
     const heart=['.rr.rr.','rwrrrrr','rrrrrrr','.rrrrr.','..rrr..','...r...']
     const mint=['.....cc.....','....cwwc....','...cwwwwc...','...cwwwwc...','..cwwbbbwc..','..cwbwwwwc..','.cwwwbbwwwc.','.cwwwwwbwwc.','cwwwbbbwwwwc','cwwwwwwwwwwc','.cccccccccc.']
+    const ginger=[
+        '.......yy.......','......ywwy......','.....ywgggy.....','.....yggggy.....',
+        '....ygggrggy....','...ywgggrrggy...','...ygggrrrggy...','..ywgrgrrrrggy..',
+        '..yggrrrwyrrgy..','.yggrrrywwrrggy.','.yggrrywwwyrrgy.','yggggryyyyrrgggy',
+        'ygggggrrrrgggggy','.yooooooooooooy.','..rrrrrrrrrrrr..'
+    ]
+    const gingerWidths=ginger.map(row=>8-row.search(/[^.]/))
+    const spice={y:'#ffed70',g:'#ff8327',o:'#f34413',r:'#aa1024',w:'#fffde1'}
+    function bottleWidth(j){
+        if(j<0)return 8
+        if(j<4||j===6||j===7)return j<4?8:7
+        return j<11?6:j<24?6+Math.floor((j-10)*.75):j<44?16:j<49?14:j<55?15:13
+    }
+    function touches(m,bx){
+        const top=Math.round(m.y)-7-172
+        if(top>56||top+14< -1)return false
+        const distance=Math.abs(Math.round(m.x)-Math.round(bx))
+        for(let i=Math.max(0,-1-top);i<ginger.length&&top+i<=56;i++){
+            const half=gingerWidths[i]
+            if(distance<half+bottleWidth(top+i))return true
+        }
+        return false
+    }
+    function ignite(m){
+        fires.push({x:m.x,y:m.y,age:0})
+        for(let i=0;i<38;i++){
+            const angle=rnd()*Math.PI*2,speed=45+rnd()*135
+            droplet(m.x,m.y,Math.cos(angle)*speed,Math.sin(angle)*speed-96,1+rnd()*3,[gold,'#ff5413',white][i%3],'ember')
+        }
+        hit()
+    }
+    function puff(px,py,r,color){
+        rect(px-r,py-r*.55,r*2,r*1.1,color)
+        rect(px-r*.75,py-r*.82,r*1.5,r*1.64,color)
+        rect(px-r*.48,py-r,r*.96,r*2,color)
+    }
+    function fire(f){
+        const t=f.age
+        if(t>=.85)return
+        for(let i=0;i<15;i++){
+            const angle=i*2.4
+            const dist=(1-Math.exp(-t*10))*(12+i%5*5)
+            const px=f.x+Math.cos(angle)*dist
+            const py=f.y+Math.sin(angle)*dist*.77-t*(34+i%4*22)
+            const r=Math.round((1-t/.85)*(9+i%4*3))
+            if(r<2)continue
+            puff(px,py,r,'#b81927')
+            puff(px,py+1,r*.8,'#ff5610')
+            puff(px,py+2,r*.56,'#ffbf22')
+            if(t<.38)puff(px,py+3,r*.32,white)
+        }
+    }
+    const cloud=document.createElement('canvas')
+    cloud.width=320
+    cloud.height=240
+    const smoke=cloud.getContext('2d')
+    function haze(f){
+        const t=f.age
+        if(t<.14)return
+        smoke.clearRect(0,0,320,240)
+        const center=clamp(f.x,79,241)
+        for(let i=0;i<64;i++){
+            const rise=clamp((t-.14-i%7*.055)/.75,0,1)
+            if(!rise)continue
+            const drift=Math.sin(i*3+t*1.6)
+            const px=f.x+(center-f.x+(i*47%153)-76+drift*5)*rise
+            const py=f.y+(28+i*29%51-f.y+drift*3)*rise
+            const r=Math.round((9+i%13)*rise)
+            smoke.fillStyle=['#242135','#393347','#51495e','#302d43','#49435a'][i%5]
+            for(const [w,h] of [[1,.5],[.8,.8],[.5,1]]){
+                smoke.fillRect(Math.round(px-r*w),Math.round(py-r*h),Math.round(2*r*w),Math.round(2*r*h))
+            }
+        }
+        c.globalAlpha=.84*clamp(31.25-t,0,1)
+        c.drawImage(cloud,0,0)
+        c.globalAlpha=1
+    }
     const logo=['...rrrrr...','..rrrrrrr..','.rrrrrrrrw.','rrrrrrrwwww','rrrrwwwwwww','wwwwwwwwbbb','wwwwwbbbbbb','wwbbbbbbbbb','.bbbbbbbbb.','..bbbbbbb..','...bbbbb...']
     const brand=['111.111.111.111.111','101.100.101.100..1.','111.111.111.111..1.','100.100.100...1..1.','100.111.100.111.111']
     function shake(){
@@ -1117,7 +1197,7 @@ function fizzGame(canvas,best){
         c.translate(bx,172)
         const edge=flash>0?red:cyan
         for(let j=0;j<55;j++){
-            const w=j<11?6:j<24?6+Math.floor((j-10)*.75):j<44?16:j<49?14:15
+            const w=bottleWidth(j)
             rect(-w,j,w*2,1,edge)
             rect(1-w,j,w*2-2,1,j<10?'#214777':'#441825')
             rect(2-w,j,3,1,j<10?'#70bedb':'#a54228')
@@ -1187,6 +1267,8 @@ function fizzGame(canvas,best){
         time+=dt
         flash=Math.max(0,flash-dt)
         physics(dt)
+        for(const f of fires)f.age+=dt
+        if(fires.length&&fires[0].age>=31.25)fires.shift()
         if(state==='burst'){
             while(next<time&&next<.82){
                 for(let i=0;i<4;i++)spill()
@@ -1200,6 +1282,10 @@ function fizzGame(canvas,best){
         const old=x
         x=clamp(x+clamp(goal-x,-240*dt,240*dt),19,301)
         const bx=x+shake()
+        if(time>=nextGinger){
+            mints.push({ginger:true,x:clamp(x+rnd()*30-15,10,310),y:14,vy:Math.min(265,205+time*1.5),vx:0})
+            nextGinger=time+6+rnd()*4
+        }
         if(time>=next){
             mints.push({x:next===0||rnd()<.47?x:12+rnd()*296,y:13,vy:Math.min(175,72+time*2),vx:0,passed:false})
             next=time+Math.max(.37,1-time*.016)
@@ -1208,6 +1294,17 @@ function fizzGame(canvas,best){
             if(m.bounced)m.vy+=345*dt
             m.x+=m.vx*dt
             m.y+=m.vy*dt
+            if(m.ginger){
+                if(touches(m,bx)){
+                    m.done=true
+                    ignite(m)
+                    if(!lives)return
+                }else if(m.y>236){
+                    score++
+                    m.done=true
+                }
+                continue
+            }
             if(m.bounced)continue
             const dx=m.x-bx,d=Math.abs(dx)
             if(!m.passed&&m.y>=172){
@@ -1296,8 +1393,13 @@ function fizzGame(canvas,best){
         for(const m of mints){
             c.save()
             c.translate(Math.round(m.x),Math.round(m.y))
-            if(m.bounced)c.rotate(Math.floor(time*16)*Math.PI/2)
-            sprite(mint,-6,-5,{c:m.bounced?gold:cyan,w:'#fff',b:'#1744b2'})
+            if(m.ginger){
+                for(let i=0;i<8;i++)rect(i*7%11-5,-7-(i*5+Math.floor(time*58))%17,2,3,i%2?gold:'#ff4814')
+                sprite(ginger,-8,-7,spice)
+            }else{
+                if(m.bounced)c.rotate(Math.floor(time*16)*Math.PI/2)
+                sprite(mint,-6,-5,{c:m.bounced?gold:cyan,w:'#fff',b:'#1744b2'})
+            }
             c.restore()
         }
         if(state==='ready'||state==='playing')bottle()
@@ -1306,6 +1408,10 @@ function fizzGame(canvas,best){
             if(p.kind==='soda')rect(p.x-p.vx*.012,p.y-p.vy*.012,p.r,p.r,'#86301f')
             rect(p.x,p.y,p.r,p.kind==='shard'?2:p.r,p.color)
             if(p.kind==='soda')rect(p.x,p.y,1,1,white)
+        }
+        if(state==='playing'||state==='burst'){
+            for(const f of fires)haze(f)
+            for(const f of fires)fire(f)
         }
         rect(0,0,320,22,ink)
         rect(0,22,320,1,'#483078')
@@ -1318,10 +1424,14 @@ function fizzGame(canvas,best){
             text(title,64,'#b32074',2)
             text(title,61,white,2)
             text(state==='ready'?'KEEP SMINTS OUT OF THE BOTTLE':'MINTS DODGED  '+score,91,cyan)
-            text('< >  /  A D  /  DRAG TO MOVE',111)
-            rect(85,132,150,20,'#932045')
-            rect(85,130,150,20,red)
-            text('ENTER OR TAP TO '+(state==='ready'?'START':'RETRY'),137,ink)
+            if(state==='ready'){
+                sprite(ginger,59,101,spice)
+                text('GINGER MINTS BURN ON CONTACT',105,gold,1,168)
+            }
+            text('< >  /  A D  /  DRAG TO MOVE',122)
+            rect(85,141,150,20,'#932045')
+            rect(85,139,150,20,red)
+            text('ENTER OR TAP TO '+(state==='ready'?'START':'RETRY'),146,ink)
         }
         frame=requestAnimationFrame(draw)
     }
