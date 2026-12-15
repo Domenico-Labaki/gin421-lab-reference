@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/vhK+z1F9kfgqipYI9G+6BU9itDU9HouqWQBS4gaDxM=' 'sha256-6LiM6n8p2Pknvv9RGm5XrX/AZ8Rm7/RdGHsehuprBbM='; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src https://gin421-arcade-api.domenicolabaki.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GIN421 Operating Systems Lab Guide</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/vhK+z1F9kfgqipYI9G+6BU9itDU9HouqWQBS4gaDxM=' 'sha256-D/n2mB+X7jFSd/QjeVizTxWXGYifoSOMyo4TK8RgOow='; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src https://gin421-arcade-api.domenicolabaki.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GIN421 Operating Systems Lab Guide</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--bg:#f0f4fa;--paper:#fff;--ink:#122640;--muted:#566b84;--line:#dce4ee;--blue:#075cac;--given:#f5f7fb;--added:#def5f0;--green:#08745f;--kw:#8441aa;--str:#a04021;--glass:#ffffffbc;--shadow:0 5px 22px #15396609,0 1px 3px #15396609}
@@ -2595,12 +2595,12 @@ function swingGame(canvas,best){
     const gravity=16
     const ease=t=>t*t*(3-2*t)
     const follow=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt))
-    let lean,land,launch,runWeight,grip,air,wallTime,wallNormal,stagger,move,handed,accumulator=0
+    let nextDash,lean,land,launch,runWeight,grip,air,wallTime,wallNormal,stagger,move,handed,accumulator=0
     function reset(){
         pulses=[];danger=null;bonus=nextCast=0
         accumulator=0
         p={x:1,y:66,z:-32,vx:0,vy:1,vz:25,yaw:0}
-        age=distance=foes=inv=hit=turn=ttl=impact=tilt=walk=0
+        nextDash=age=distance=foes=inv=hit=turn=ttl=impact=tilt=walk=0
         lean=land=launch=runWeight=grip=wallTime=stagger=air=0
         web=dash=cast=move=wallNormal=null
         ground=wall=held=false;side=-1;handed=1;health=3
@@ -2627,6 +2627,15 @@ function swingGame(canvas,best){
             p.vx+=sin(p.yaw)*6;p.vz+=cos(p.yaw)*6
         }
         ground=wall=false
+    }
+    function airDash(){
+        if(dash||age<nextDash||stagger>.18)return
+        nextDash=age+.85
+        const speed=min(70,max(42,hypot(p.vx,p.vz)+22))
+        p.vx=sin(p.yaw)*speed;p.vz=cos(p.yaw)*speed
+        p.vy=max(0,p.vy)
+        launch=.48
+        if(web)constrain(0)
     }
     function release(){
         held=false
@@ -2754,9 +2763,14 @@ function swingGame(canvas,best){
             const vx=p.vx*cos(angle)+p.vz*sin(angle)
             const vz=p.vz*cos(angle)-p.vx*sin(angle)
             const drag=Math.exp(-dt*(brake?1.45:.018))
-            const force=gas?max(0,1-horizontal/46)*(web?15:7):0
+            const burst=web?max(0,1-web.duration/.18):0
+            const force=(gas?max(0,1-horizontal/46)*(web?15:7):0)+burst*84*clamp((54-horizontal)/12,0,1)
             p.vx=vx*drag+sx*force*dt
             p.vz=vz*drag+sz*force*dt
+            if(horizontal>48&&nextDash-age<.65){
+                const scale=follow(horizontal,48,3.5,dt)/horizontal
+                p.vx*=scale;p.vz*=scale
+            }
             if(wall&&gas&&wallTime<1.4)p.vy=follow(p.vy,12,6,dt)
         }
         const old={x:p.x,y:p.y,z:p.z}
@@ -3126,7 +3140,7 @@ function swingGame(canvas,best){
             const speed=round(hypot(p.vx,p.vz,p.vy)*3.6)
             rect(7,30,76,26,'#100f26e6')
             text(speed+' KM/H',12,34,white)
-            text(move?({z:'STRIKE',x:'DIVE KICK',c:'WEB STUN'})[move.type]:web?(web.taut?'WEB TAUT':'WEB SLACK'):wall?'WALL RUN':ground?'ON FOOT':p.vy>0?'RISING':'FREE FALL',12,45,mint)
+            text(nextDash-age>.62?'AIR DASH':web&&web.duration<.18?'WEB BOOST':move?({z:'STRIKE',x:'DIVE KICK',c:'WEB STUN'})[move.type]:web?(web.taut?'WEB TAUT':'WEB SLACK'):wall?'WALL RUN':ground?'ON FOOT':p.vy>0?'RISING':'FREE FALL',12,45,mint)
             if(web){
                 const rise=p.vy>4&&web.taut&&(p.vx*sn+p.vz*cs)>0
                 rect(7,56,76,12,ink)
@@ -3148,8 +3162,8 @@ function swingGame(canvas,best){
         const title=mode==='ready'?'NIGHT SHIFT':mode==='over'?'RUN OVER':'PAUSED'
         text(title,a+11,y+25,red,2);text(title,a+10,y+23,white,2)
         text('ARROWS OR WASD  /  MOVE AND TURN',a+10,y+46)
-        text('SPACE / RELEASE THEN PRESS AGAIN',a+10,y+58)
-        text('J JUMP   P PAUSE   ESC BACK',a+10,y+70)
+        text('SPACE SWING   SHIFT JUMP',a+10,y+58)
+        text('SHIFT+SPACE DASH P PAUSE ESC EXIT',a+10,y+70)
         rect(a+9,y+84,201,16,yellow)
         text(mode==='over'?'ENTER OR TAP TO RETRY':mode==='paused'?'P OR TAP TO RESUME':'SPACE OR TAP TO START',a+109,y+89,ink,1,.5)
     }
@@ -3200,8 +3214,12 @@ function swingGame(canvas,best){
             if(k==='enter')return
         }
         keys.add(k)
+        if((k===' '||k==='shift')&&keys.has(' ')&&keys.has('shift')&&!ground&&!wall){
+            airDash()
+            return
+        }
         if(k===' ')attach()
-        if(k==='j'&&(ground||wall)){
+        if(k==='shift'&&(ground||wall)){
             if(wall&&wallNormal){p.vx+=wallNormal.x*14;p.vz+=wallNormal.z*14}
             p.vy=16;ground=wall=false;launch=.36
         }
@@ -3214,7 +3232,7 @@ function swingGame(canvas,best){
     const map={arrowleft:'a',arrowright:'d',arrowup:'w',arrowdown:'s'}
     function key(e){
         const code=e.key.toLowerCase(),k=map[code]||code
-        if(!['a','w','s','d',' ','z','x','c','j','p','enter'].includes(k))return
+        if(!['a','w','s','d',' ','z','x','c','shift','p','enter'].includes(k))return
         e.preventDefault()
         if(!e.repeat)press(k)
     }
@@ -3268,7 +3286,7 @@ function installShell(){
     city.id='city'
     city.hidden=true
     city.tabIndex=0
-    city.setAttribute('aria-label','New York web swing. Arrows to move and steer. Hold Space for one anchor. Release and press again for another. Z to strike, X to dive kick, C to web stun. P to pause, Escape to return.')
+    city.setAttribute('aria-label','New York web swing. Arrows to move and steer. Hold Space for one anchor. Release and press again for another with a speed boost. Shift to jump, Shift plus Space to dash forward in midair. Z to strike, X to dive kick, C to web stun. P to pause, Escape to return.')
     shell.append(city)
     let cityBest=0
     const history=[],palette={red:355,amber:40,green:144,cyan:186,purple:272}
