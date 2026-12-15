@@ -243,20 +243,20 @@ html:has(#shell[open]){overflow:hidden}
 #shell::backdrop{background:#0009;backdrop-filter:blur(6px)}
 #shell[open]{display:flex;flex-direction:column}
 #shell [hidden]{display:none}
-#shell .titlebar,#shell form{display:flex;align-items:center;gap:12px;padding:12px 18px;background:color-mix(in srgb,var(--blue) 6%,#101013);color:var(--blue)}
+#shell .titlebar{display:flex;align-items:center;gap:12px;padding:12px 18px;background:color-mix(in srgb,var(--blue) 6%,#101013);color:var(--blue)}
 #shell .titlebar{font-size:12px;letter-spacing:.07em;border-bottom:1px solid var(--line)}
 #shell button{margin-left:auto;color:var(--ink);background:none;padding:3px 6px;border:0;cursor:pointer;font:inherit}
 #shell button:hover{color:var(--blue)}
 #shell svg{width:17px;display:block}
-#consoleLog{padding:16px 18px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;max-height:60dvh}
-#consoleLog .entry{color:var(--blue);margin:6px 0}
+#tty{height:min(450px,70dvh);padding:16px 18px;overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+#tty .entry{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:1ch;align-items:baseline;margin:0}
+#tty .entry span{color:var(--blue);font-weight:600}
+#tty textarea{display:block;field-sizing:content;resize:none;overflow:hidden;min-height:1lh;background:none;border:0;outline:0;font:inherit;color:inherit;caret-color:var(--blue);width:100%;min-width:0;padding:0;margin:0;overflow-wrap:anywhere}
 #consoleLog .manual{display:grid;grid-template-columns:minmax(130px,34%) 1fr;gap:6px 12px}
 #consoleLog b{color:var(--blue);font-weight:500}
-#shell form{border-top:1px solid var(--line)}
-#shell input{background:none;border:none;outline:none;font:inherit;color:var(--ink);caret-color:var(--blue);width:100%;min-width:0;padding:0}
 #shell canvas{margin:auto;width:min(100%,101dvh);min-height:0;aspect-ratio:4/3;touch-action:none;outline:none}
 .den.reading :is(article,article p,article h2,.line,aside p,aside code,aside summary,.refCard,#tip,#welcome p,#welcome #dock button){font-size:var(--reading)!important;line-height:1.55}
-@media(max-width:520px){#shell{font-size:var(--reading,12px)}#shell input{font-size:16px}#consoleLog .manual{grid-template-columns:40% 1fr}#consoleLog{padding:12px}}
+@media(max-width:520px){#shell{font-size:var(--reading,14px)}#tty .entry{font-size:var(--reading,16px)}#consoleLog .manual{grid-template-columns:40% 1fr}#tty{padding:12px}}
 @media(prefers-reduced-motion:no-preference){#shell[open]{animation:bootShell .2s ease-out}@keyframes bootShell{from{transform:translateY(9px);opacity:0}}}
 </style><script>const haltKey='gin421.den.halted'
 try{if(localStorage.getItem(haltKey)==='1')document.documentElement.classList.add('halted')}catch{}
@@ -1204,13 +1204,13 @@ function installShell(){
     const shell=document.createElement('dialog')
     shell.id='shell'
     shell.setAttribute('aria-label','Knoppix Den terminal')
-    shell.innerHTML='<div class="titlebar">'+icon('terminal')+'<strong>KNOPPIX DEN / TTY 01</strong><button aria-label="Close terminal">'+icon('close')+'</button></div><div id="consoleLog" role="log"></div><form><span>root@den:~#</span><input aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100"></form><canvas hidden tabindex="0" width="960" height="720" aria-label="Extra Fizz, Extra Smint"></canvas>'
+    shell.innerHTML='<div class="titlebar">'+icon('terminal')+'<strong>KNOPPIX DEN / TTY 01</strong><button aria-label="Close terminal">'+icon('close')+'</button></div><div id="tty"><div id="consoleLog" role="log"></div><form class="entry"><span>root@den:~#</span><textarea rows="1" enterkeyhint="send" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100"></textarea></form></div><canvas hidden tabindex="0" width="960" height="720" aria-label="Extra Fizz, Extra Smint"></canvas>'
     body.append(shell)
-    const log=$('#consoleLog'),form=$('#shell form'),input=$('#shell input'),canvas=$('#shell canvas'),title=$('#shell strong'),button=$('#shell button')
+    const tty=$('#tty'),log=$('#consoleLog'),form=$('#shell form'),input=$('#shell textarea'),canvas=$('#shell canvas'),title=$('#shell strong'),button=$('#shell button')
     const history=[],palette={red:355,amber:40,green:144,cyan:186,purple:272}
     const tint=document.createElement('style')
     document.head.append(tint)
-    let cursor=0,sequence='',game,best=0
+    let cursor=0,draft='',sequence='',game,best=0
     function print(message,cls=''){
         const line=document.createElement('div')
         line.className=cls
@@ -1270,7 +1270,7 @@ function installShell(){
         print('Knoppix-Den.pdf · 5 labs / solutions / explanations / references')
     }
     function play(){
-        form.hidden=log.hidden=true
+        tty.hidden=true
         canvas.hidden=false
         title.textContent='EXTRA FIZZ, EXTRA SMINT'
         button.textContent='← Back'
@@ -1283,11 +1283,12 @@ function installShell(){
         best=game.stop()
         game=null
         canvas.hidden=true
-        form.hidden=log.hidden=false
+        tty.hidden=false
         title.textContent='KNOPPIX DEN / TTY 01'
         button.innerHTML=icon('close')
         button.setAttribute('aria-label','Close terminal')
         input.focus()
+        follow()
     }
     const commands=[
         ['help / commands','List every command.',help],
@@ -1314,20 +1315,45 @@ function installShell(){
     ]
     const actions=new Map()
     for(const [syntax,,run] of commands)for(const alias of syntax.split(' / '))actions.set(alias.replace(/ (?:NAME|N|\[).*$/,''),run)
+    function follow(){
+        tty.scrollTop=tty.scrollHeight
+    }
+    tty.onclick=e=>{
+        if(e.target!==input&&window.getSelection().isCollapsed)input.focus()
+    }
+    input.oninput=follow
+    input.onkeydown=e=>{
+        if(e.isComposing)return
+        if(e.key==='Enter'){
+            e.preventDefault()
+            form.requestSubmit()
+        }else if(e.ctrlKey&&e.key==='l'){
+            e.preventDefault()
+            log.replaceChildren()
+        }else if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+            e.preventDefault()
+            if(cursor===history.length)draft=input.value
+            cursor=Math.max(0,Math.min(history.length,cursor+(e.key==='ArrowUp'?-1:1)))
+            input.value=history[cursor]??draft
+            input.setSelectionRange(input.value.length,input.value.length)
+            follow()
+        }
+    }
     form.onsubmit=e=>{
         e.preventDefault()
-        const raw=input.value.trim()
-        if(!raw)return
-        input.value=''
-        print('› '+raw,'entry')
-        history.push(raw)
+        const raw=input.value
+        const entry=print('','entry')
+        entry.append(form.firstElementChild.cloneNode(true),document.createTextNode(raw))
+        input.value=draft=''
+        if(raw.trim())history.push(raw)
         cursor=history.length
-        const line=raw.toLowerCase().replace(/\s+/g,' ')
+        if(!raw.trim())return follow()
+        const line=raw.trim().toLowerCase().replace(/\s+/g,' ')
         const [cmd,...args]=line.split(' ')
         if(actions.has(line))actions.get(line)()
         else if(['add','font','color','open'].includes(cmd))actions.get(cmd)(...args)
         else print('Unknown command. Type help.')
-        log.scrollTop=actions.get(line)===help?log.lastChild.offsetTop-log.offsetTop-12:log.scrollHeight
+        follow()
     }
     button.onclick=back
     shell.oncancel=e=>{e.preventDefault();back()}
@@ -1335,11 +1361,6 @@ function installShell(){
         e.stopPropagation()
         if(e.key==='Escape'){e.preventDefault();if(!e.repeat)back();return}
         if(game)return game.key(e)
-        if(e.key==='ArrowUp'||e.key==='ArrowDown'){
-            e.preventDefault()
-            cursor=Math.max(0,Math.min(history.length,cursor+(e.key==='ArrowUp'?-1:1)))
-            input.value=history[cursor]||''
-        }
     }
     document.addEventListener('keydown',e=>{
         if(!root.classList.contains('den')||shell.open||e.repeat||e.isComposing||e.key==='Shift')return
@@ -1349,9 +1370,9 @@ function installShell(){
         e.preventDefault()
         sequence=''
         hide()
-        if(!log.childElementCount)help()
         shell.showModal()
         input.focus()
+        follow()
     },true)
 }
 installShell()
