@@ -35,10 +35,21 @@ main.wide section,main.wide #shade{display:none}
 body:has(main.wide){overflow:auto}
 main.wide aside{position:relative;inset:auto;width:100%;max-height:none;overflow:visible;background:var(--paper);z-index:auto}
 main.wide aside h2{border-radius:20px 20px 0 0}
-.wide #list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(365px,100%),1fr));gap:14px;align-items:start}
-.wide #list>h3{grid-column:1/-1;margin:6px 0}
-.wide details{padding:6px 15px;border:1px solid var(--line);border-radius:13px}
+.refSearch{display:flex;align-items:center;gap:8px;margin:16px 0}
+.refSearch label{margin:0;min-width:0;flex:1}
+#allRefs{height:37px;width:37px;border-radius:11px;color:var(--blue);background:var(--given);border:1px solid var(--line)}
+#allRefs:hover{background:var(--line)}
+#allRefs:disabled{opacity:.4;cursor:default}
+#list summary{overflow-wrap:anywhere}
+.wide #allRefs{display:none}
+main.wide aside{justify-self:end;min-width:0;overflow:clip}
+.wide #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(345px,100%),1fr));grid-auto-rows:1fr;gap:14px}
+.refCard{min-width:0;display:flex;flex-direction:column;padding:17px;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+.refCard h4{font-size:14px;color:var(--blue);margin:0 0 6px}
+.refCard h3{margin-top:12px}
+.refCard a{margin:auto 0 0;align-self:start}
 .wide label{max-width:560px}
+.den #allRefs,.den .refCard{border-radius:5px}
 footer{text-align:center;font-size:12px;color:var(--muted);padding:12px 0 155px}
 footer strong{font-weight:600;color:var(--ink)}
 #tray{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;z-index:9;width:max-content;max-width:98vw}
@@ -485,8 +496,13 @@ const hints=[...moreHints,
 ['ps -efL','Use a second Linux terminal while the program is running. Compare PID, PPID and LWP.'],
 ['kill -9','Replace TID with a live decimal worker ID printed by your own lab process. SIGKILL cannot be caught or blocked.']]
 let copies=[]
+const called=new Set()
 function box(name,source,sh=false){
 let id=copies.push(clean(source))-1
+if(!sh){
+    const code=copies[id].replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"/g,'')
+    for(const match of code.matchAll(/\b(\w+)\s*\(/g))called.add(match[1])
+}
 let lines=source.split('\n').map((s,i)=>{
 let added=s.startsWith('+'),v=clean(s),h=hints.find(([a])=>v.includes(a))||(!sh?null:['','Run this in the lab directory on Linux.']),space=v.match(/^ */)[0],html=sh?esc(v.trimStart()):color(v.trimStart())
 if(v.startsWith('void Traite_Sig(int Numero)'))html=html.replace('Numero',note('Numero','When a signal arrives, the system passes its number to the handler registered with signal(). For example, Ctrl+C sends SIGINT (2), so Traite_Sig receives 2. You can name this parameter anything.'))
@@ -513,13 +529,33 @@ q(2,'Use fork() instead. What appears in the process list?',box('Header','+#incl
 q(3,'Use alarm(1) so each worker displays signal 14 after one second.',box('Before main',globals)+box('main · before creating threads',mask)+box('main · between creation and joins',send)+box('Un_Thread · before srandom',receive)+`<p>Each worker prints its TID and ${note('signal 14','main accepts the single process alarm and forwards SIGALRM to every worker. The workers can print in any order.') }.</p>`+full(5))+
 q(4,'Send signal 9 to a worker from the shell. What happens?',ps()+cmd('kill -9 TID')+`<p>SIGKILL terminates ${note('the entire process','Use the decimal TID from the running lab, not a hexadecimal pthread ID. A fatal signal action applies to the thread group.')}, including all its threads.</p>`+full(6))
 }
-function reference(){
+function syncToggle(){
+    const rows=all('#list details')
+    const collapse=rows.length>0&&rows.every(row=>row.open)
+    const button=$('#allRefs')
+    button.disabled=!rows.length
+    button.title=collapse?'Collapse all':'Expand all'
+    button.setAttribute('aria-label',button.title)
+    button.innerHTML=icon(collapse?'foldAll':'unfoldAll')
+}
+function reference(saved){
+const grid=$('main').classList.contains('wide')
+const candidates=lab===0?threadRefs:groups[lab][3].split(' ').map(name=>refs.find(r=>r[1]===name))
+
 let term=$('input').value.trim().toLowerCase(),last=''
-$('#list').innerHTML=(lab===0?threadRefs:(lab===1&&ex<2?'signal sleep':groups[lab][3]).split(' ').map(name=>refs.find(r=>r[1]===name))).filter(r=>r[1].includes(term)).map(([group,name,sig,desc,example,extra,header='pthread.h'])=>{
+$('#list').innerHTML=candidates.filter(r=>called.has(r[1])&&r[1].includes(term)).map(([group,name,sig,desc,example,extra,header='pthread.h'],index)=>{
 let title=last===group?'':'<h3>'+group+'</h3>';last=group
 let n=['alarm','fork','wait','execve','_exit'].includes(name)?2:3
 let page=name==='execlp'?'exec':name==='syscall'?'syscall':name==='sigemptyset'||name==='sigaddset'?'sigsetops':name
 if('syscall signal kill getpid getppid msgget msgsnd msgrcv msgctl shmget shmat shmdt shmctl semget semop semctl mmap munmap'.split(' ').includes(name))n=2
+if(lab===2&&ex===1){
+if(name==='msgget')example='int id = msgget(CLE, IPC_CREAT | IPC_EXCL | 0600);'
+if(name==='msgsnd'){example='msgsnd(id, &req, sizeof(req) - sizeof(long), 0);';extra='Exclude the leading long from the request size. Returns 0 on success or −1 on failure.'}
+if(name==='msgrcv')example='msgrcv(id, &rep, sizeof(rep) - sizeof(long), req.pid, 0);'
+}
+if(lab===3&&ex===0&&name==='ftok')example='key_t key = ftok("shmfile", 64);'
+if(lab===4&&ex===0&&name==='semget')example='int semid = semget(IPC_PRIVATE, 1, IPC_CREAT | 0600);'
+if(lab===4&&ex===1&&name==='semop')example='semop(semid, &wait_empty, 1);'
 if(lab===1&&ex===2){
 if(name==='signal')example='signal(SIGUSR1, Traite_Sig);'
 if(name==='fork')example='pid_t child = fork();'
@@ -527,19 +563,52 @@ if(name==='wait')example='wait(&status);'
 }
 if(lab===1&&ex===1&&name==='signal')example='signal(Nb_Sig, Traite_Sig);'
 if(name.includes('barrier'))n='3p'
-return title+`<details ${term||$('main').classList.contains('wide')||name===(lab?groups[lab][3].split(' ')[0]:'pthread_create')?'open':''}><summary class="mono">${name}()${icon('arrow')}</summary><small>#include &lt;${header}&gt;</small><p>${desc}</p><code>${color(sig.length>36?sig.replace('(', '(\n  ').replaceAll(', ',',\n  ').replace(');','\n);'):sig)}</code><h3>Example</h3><code>${color(example)}</code><p>${esc(extra)}</p><a href="${name==='atomic_compare_exchange_strong'?'https://en.cppreference.com/w/c/atomic/atomic_compare_exchange':'https://man7.org/linux/man-pages/man'+n+'/'+page+'.'+n+'.html'}" target="_blank" rel="noopener">Manual ↗</a></details>`
+const content=`<small>#include &lt;${header}&gt;</small><p>${desc}</p><code>${color(sig.length>36?sig.replace('(', '(\n  ').replaceAll(', ',',\n  ').replace(');','\n);'):sig)}</code><h3>Example</h3><code>${color(example)}</code><p>${esc(extra)}</p><a href="${name==='atomic_compare_exchange_strong'?'https://en.cppreference.com/w/c/atomic/atomic_compare_exchange':'https://man7.org/linux/man-pages/man'+n+'/'+page+'.'+n+'.html'}" target="_blank" rel="noopener">Manual ↗</a>`
+if(grid)return `<div class="refCard"><h4 class="mono">${name}()</h4>${content}</div>`
+const open=saved?saved.includes(name):!!term||index===0
+return title+`<details data-fn="${name}" ${open?'open':''}><summary class="mono">${name}()${icon('arrow')}</summary>${content}</details>`
 }).join('')||'<p>No matching functions</p>'
+syncToggle()
 }
 $('aside h2').innerHTML=icon('book')+'Function reference<button id="expand" aria-label="Expand reference"></button><button id="close" aria-label="Close reference">'+icon('close')+'</button>'
 $('label').insertAdjacentHTML('afterbegin',icon('search'))
-$('input').oninput=reference
+Object.assign(paths,{unfoldAll:'M6 8l6-5 6 5M6 16l6 5 6-5M4 12h16',foldAll:'M6 3l6 5 6-5M6 21l6-5 6 5M4 12h16'})
+const toolbar=document.createElement('div')
+toolbar.className='refSearch'
+$('label').before(toolbar)
+toolbar.append($('label'))
+toolbar.insertAdjacentHTML('beforeend','<button id="allRefs" aria-controls="list"></button>')
+$('#allRefs').onclick=()=>{
+    const rows=all('#list details')
+    const open=rows.some(row=>!row.open)
+    rows.forEach(row=>row.open=open)
+    syncToggle()
+}
+$('#list').addEventListener('toggle',syncToggle,true)
+$('input').oninput=()=>reference()
 const mobile=matchMedia('(max-width: 1000px)')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-let resizing,closing=false
+let closing=false
 function resizeGuide(change){
     if(closing)return
-    if(reduced.matches||!document.startViewTransition)return change()
-    resizing=document.startViewTransition(change)
+    const aside=$('aside')
+    const before=aside.getBoundingClientRect()
+    const expand=!$('main').classList.contains('wide')
+    change()
+    if(reduced.matches||!aside.animate)return
+    const after=aside.getBoundingClientRect()
+    if(!expand){
+        aside.animate([{opacity:.5,transform:'translateX(-8px)'},{opacity:1,transform:'none'}],{duration:170,easing:'ease-out'})
+        return
+    }
+    const easing='cubic-bezier(.22,.7,.24,1)'
+    const w=after.width+'px',h=before.height+'px'
+    aside.animate([
+        {width:before.width+'px',height:h,offset:0,easing},
+        {width:w,height:h,offset:.52,easing},
+        {width:w,height:after.height+'px',offset:1}
+    ],{duration:400,id:'referenceSize'})
+    $('#list').animate([{opacity:0},{opacity:1}],{duration:170,delay:160,fill:'backwards'})
 }
 function panel(open){
 if(!open&&$("main").classList.contains("wide"))wide(false)
@@ -560,11 +629,6 @@ function openPanel(){
 async function closePanel(){
     if(closing||$('main').classList.contains('closed'))return
     closing=true
-    if(resizing){
-        resizing.skipTransition()
-        await resizing.finished.catch(()=>{})
-        resizing=null
-    }
     const motion=!reduced.matches
     const width=$('section').offsetWidth
     const fades=motion?panels().map(el=>el.animate([{opacity:getComputedStyle(el).opacity},{opacity:0}],fadeOptions)):[]
@@ -623,23 +687,24 @@ memory:'M5 5h14v14H5zM9 9h6v6H9zM8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3M2 8h3m-3 4
 lock:'M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2M7 10V7a5 5 0 1 1 10 0v3M12 14v3',
 expand:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6M4 4l6 6m4 4 6 6',
 collapse:'M10 4v6H4m10 10v-6h6M4 4l6 6m4 4 6 6'})
-let readingY=0,referenceY=0,opened=[]
+let readingY=0,referenceY=0,opened=[],savedTerm=''
 function wide(on){
 const changed=$('main').classList.contains('wide')!==on
 if(on&&changed){
 readingY=scrollY
 referenceY=$('aside').scrollTop
-opened=all('#list details[open]')
+opened=all('#list details[open]').map(row=>row.dataset.fn)
+savedTerm=$('input').value
 }
 $('main').classList.toggle('wide',on)
 $('#expand').innerHTML=icon(on?'collapse':'expand')
 $('#expand').setAttribute('aria-label',on?'Collapse reference':'Expand reference')
 $('#expand').setAttribute('aria-pressed',on)
 $('aside').scrollTop=0
-if(on)all('#list details').forEach(d=>d.open=true)
-else if(changed){
-all('#list details').forEach(d=>d.open=opened.includes(d)||!!$('input').value)
-$('aside').scrollTop=referenceY
+if(changed){
+    $('aside').getAnimations().filter(anim=>anim.id==='referenceSize').forEach(anim=>anim.cancel())
+    reference(!on&&savedTerm===$('input').value?opened:null)
+    if(!on)$('aside').scrollTop=referenceY
 }
 if(changed)window.scrollTo(0,on?0:readingY)
 }
@@ -659,6 +724,7 @@ if(labChanged&&!reduced.matches)$('header h1').animate([{opacity:.35,transform:'
 document.title=(document.documentElement.classList.contains('den')?'Knoppix Den':'GIN421 Operating Systems Lab Guide')+' · '+groups[n][0]
 drawDock(n,i)
 copies=[]
+called.clear()
 if(n===0)render(i)
 else $('section').innerHTML=pages[n-1][i].map(([num,t,blocks])=>q(num,t,blocks.map(b=>b.length===4?'<p>'+b[0]+note(b[1],b[2])+b[3]+'</p>':box(...b)).join(''))).join('')
 $('input').value=''
