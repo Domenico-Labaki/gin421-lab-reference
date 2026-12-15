@@ -45,7 +45,9 @@ export async function auth(kind,phase,body,env,q){
         await q('INSERT INTO challenges VALUES(?,?,?,?,?,?,?)',id,kind,player,name,options.challenge,recovery,Date.now()+180000).run()
         return {id,options}
     }
-    check(phase==='finish'&&typeof body.id==='string'&&typeof body.response?.id==='string')
+    const keyOnly=body.keyOnly===true
+    check(phase==='finish'&&typeof body.id==='string')
+    check(keyOnly?kind!=='login'&&!body.response:typeof body.response?.id==='string')
     const row=await q('DELETE FROM challenges WHERE id=? AND kind=? AND expires>? RETURNING *',body.id,kind,Date.now()).first()
     check(row,401)
     const params={response:body.response,expectedOrigin:env.ORIGIN,expectedRPID:rpID,expectedChallenge:row.challenge,requireUserVerification:true}
@@ -61,9 +63,12 @@ export async function auth(kind,phase,body,env,q){
         name=cred.name
         statements.push(q('UPDATE passkeys SET counter=? WHERE id=? AND counter=?',v.authenticationInfo.newCounter,cred.id,cred.counter))
     }else{
-        const v=await verifyRegistrationResponse(params).catch(()=>null)
-        check(v?.verified,401)
-        const c=v.registrationInfo.credential
+        let credential
+        if(!keyOnly){
+            const v=await verifyRegistrationResponse(params).catch(()=>null)
+            check(v?.verified,401)
+            credential=v.registrationInfo.credential
+        }
         key=random().slice(0,32)
         if(kind==='register')statements.push(q('INSERT INTO players VALUES(?,?,?)',player,name,Date.now()))
         else{
@@ -71,10 +76,13 @@ export async function auth(kind,phase,body,env,q){
             statements.push(q('UPDATE recovery_keys SET hash=CASE WHEN hash=? THEN hash ELSE NULL END WHERE player=?',row.recovery,player))
             statements.push(q('DELETE FROM sessions WHERE player=?',player),q('DELETE FROM passkeys WHERE player=?',player),q('DELETE FROM recovery_keys WHERE player=?',player))
         }
-        statements.push(q('INSERT INTO passkeys VALUES(?,?,?,?)',c.id,player,btoa(String.fromCharCode(...c.publicKey)),c.counter),q('INSERT INTO recovery_keys VALUES(?,?)',await protect(env,key),player))
+        if(credential)statements.push(q('INSERT INTO passkeys VALUES(?,?,?,?)',credential.id,player,btoa(String.fromCharCode(...credential.publicKey)),credential.counter))
+        statements.push(q('INSERT INTO recovery_keys VALUES(?,?)',await protect(env,key),player))
     }
     const token=random()
-    statements.push(q('INSERT INTO sessions VALUES(?,(SELECT player FROM passkeys WHERE id=? AND player=?),?)',await hash(token),body.response.id,player,Date.now()+sessionAge))
+    const tokenHash=await hash(token),expires=Date.now()+sessionAge
+    if(kind==='login')statements.push(q('INSERT INTO sessions VALUES(?,(SELECT player FROM passkeys WHERE id=? AND player=?),?)',tokenHash,body.response.id,player,expires))
+    else statements.push(q('INSERT INTO sessions VALUES(?,?,?)',tokenHash,player,expires))
     try{await env.DB.batch(statements)}catch(e){
         if(/UNIQUE constraint failed: players.name/.test(e.message))check(false,409)
         if(/constraint failed/i.test(e.message))check(false,401)

@@ -4,7 +4,7 @@ The [published guide](https://domenico-labaki.github.io/gin421-lab-reference/) i
 
 ## Players
 
-Open the Den terminal and run `game`. Choose a unique public nickname and register a passkey. Save the one-time backup key privately before continuing. A valid browser session signs you in automatically. `recover` supports a saved passkey or a backup key and replacement passkey. Using a backup key revokes prior credentials and sessions. No email reset is available.
+Open the Den terminal and run `game`. Choose a unique public nickname and register a passkey. If the passkey prompt fails, is cancelled or is unavailable, registration automatically continues with a recovery key alone. Save the one-time key privately before continuing. It is the only recovery method for key-only players. A valid browser session signs you in automatically. `recover` supports a saved passkey or a recovery key with an optional replacement passkey. Using a backup key revokes prior credentials and sessions. No email reset is available.
 
 Scores submit automatically on the third lost life. Back and Escape abandon an unfinished run. Use `leaderboard` or press L on the title or game-over screen. `profile` shows your personal best. `logout` removes the browser login. Opening the downloaded guide directly or losing service before a run gives local play only.
 

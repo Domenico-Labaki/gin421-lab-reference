@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/vhK+z1F9kfgqipYI9G+6BU9itDU9HouqWQBS4gaDxM=' 'sha256-VS5q4kokIol6HzoJbuygxl45aoSw0E3PBgJvSyESoaw='; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src https://gin421-arcade-api.domenicolabaki.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GIN421 Operating Systems Lab Guide</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/vhK+z1F9kfgqipYI9G+6BU9itDU9HouqWQBS4gaDxM=' 'sha256-6LiM6n8p2Pknvv9RGm5XrX/AZ8Rm7/RdGHsehuprBbM='; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src https://gin421-arcade-api.domenicolabaki.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GIN421 Operating Systems Lab Guide</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--bg:#f0f4fa;--paper:#fff;--ink:#122640;--muted:#566b84;--line:#dce4ee;--blue:#075cac;--given:#f5f7fb;--added:#def5f0;--green:#08745f;--kw:#8441aa;--str:#a04021;--glass:#ffffffbc;--shadow:0 5px 22px #15396609,0 1px 3px #15396609}
@@ -1567,7 +1567,7 @@ var FizzCore = (() => {
 
 function installArcade({print,input,form,log,follow,play,back,shell}){
     const endpoint='https://gin421-arcade-api.domenicolabaki.workers.dev'
-    const supported=Boolean(endpoint&&location.protocol!=='file:'&&window.PublicKeyCredential&&window.indexedDB&&window.isSecureContext)
+    const supported=Boolean(endpoint&&location.protocol!=='file:'&&window.indexedDB&&window.isSecureContext)
     let player=null,mode='',busy=false,secret='',epoch=0,db,activeKey,localBest=0
     const prompt=form.querySelector('span'),normal=prompt.textContent
     const muted='LOCAL MODE · RANKING UNAVAILABLE'
@@ -1626,16 +1626,21 @@ function installArcade({print,input,form,log,follow,play,back,shell}){
         print('[1] New player     [2] Recover player     [3] Local play')
         set('menu')
     }
+    function requestKey(){
+        print('Enter recovery key. This replaces old keys, passkeys and sessions.')
+        set('key')
+    }
     function recovery(){
+        if(!window.PublicKeyCredential)return requestKey()
         print('RECOVER PLAYER','arcHead')
         print('[1] Device passkey     [2] Recovery key')
         set('recover')
     }
-    function showKey(key){
+    function showKey(key,keyOnly){
         secret='KPX-'+key.toUpperCase().match(/.{4}/g).join('-')
         activeKey=print('','access')
         const label=document.createElement('strong'),code=document.createElement('span')
-        label.textContent='CLASSIFIED  /  BACKUP KEY'
+        label.textContent=keyOnly?'CLASSIFIED  /  RECOVERY KEY':'CLASSIFIED  /  BACKUP KEY'
         code.textContent=secret
         activeKey.append(label,code)
         const line=document.createElement('small')
@@ -1685,17 +1690,27 @@ function installArcade({print,input,form,log,follow,play,back,shell}){
     async function authenticate(kind,fields,id){
         const {options,id:challenge}=await api('auth/'+kind+'/start',fields)
         if(epoch!==id)return
-        print(kind==='login'?'Unlock your saved passkey.':'Create a passkey in the device prompt.')
-        follow()
-        const response=await (kind==='login'?SimpleWebAuthnBrowser.startAuthentication:SimpleWebAuthnBrowser.startRegistration)({optionsJSON:options})
+        let response
+        if(window.PublicKeyCredential){
+            print(kind==='login'?'Unlock your saved passkey.':'Create a passkey in the device prompt.')
+            follow()
+            try{
+                response=await (kind==='login'?SimpleWebAuthnBrowser.startAuthentication:SimpleWebAuthnBrowser.startRegistration)({optionsJSON:options})
+            }catch{
+                if(epoch!==id)return
+            }
+        }
         if(epoch!==id)return
-        const result=await api('auth/'+kind+'/finish',{response,id:challenge})
+        if(!response&&kind==='login')return requestKey()
+        if(!response)print('Passkey unavailable. Save the key below. It is your only way to recover this player.')
+        const payload=response?{response,id:challenge}:{id:challenge,keyOnly:true}
+        const result=await api('auth/'+kind+'/finish',payload)
         await storage('user',{name:result.name,token:result.token})
         if(epoch!==id)return
         player={name:result.name,token:result.token,best:0,rank:null}
         if(result.key){
             print('IDENTITY VERIFIED  /  '+player.name,'arcHead')
-            showKey(result.key)
+            showKey(result.key,!response)
         }else{
             player=await load()
             if(epoch===id)launch()
@@ -1711,7 +1726,6 @@ function installArcade({print,input,form,log,follow,play,back,shell}){
             if(e.status===409){print('Name already taken. Choose another.');set('name')}
             else if(e.status===400&&mode==='name'){print('Invalid or reserved name. Try again.');set('name')}
             else if(e.status===429){print('Too many requests. Try again in a minute.');set()}
-            else if(e.name==='NotAllowedError'||e.name==='AbortError'||e.name==='WebAuthnError'){print('Passkey cancelled or unavailable.');menu()}
             else if(e.status===401){print('Could not verify identity.');recovery()}
             else{print(muted+'. Type game to try again or enter 3 for local play.');set('offline')}
         }finally{if(id===epoch){busy=false;follow()}}
@@ -1737,7 +1751,7 @@ function installArcade({print,input,form,log,follow,play,back,shell}){
         }
         if(mode==='recover'){
             if(raw==='1')return run(id=>authenticate('login',{},id))
-            if(raw==='2'){print('Enter recovery key. A new passkey will replace previous access.');return set('key')}
+            if(raw==='2')return requestKey()
             return recovery()
         }
         if(mode==='key')return run(id=>authenticate('recover',{key:raw.toLowerCase().replace(/^kpx-/,'').replace(/[- ]/g,'')},id))
