@@ -1433,7 +1433,7 @@ function installShell(){
         ['clear','Clear terminal output.',()=>log.replaceChildren()],
         ['close','Close terminal (Esc).',()=>shell.close()],
         ['exit','Leave the Den and reload the guide.',()=>location.reload()],
-        ['shutdown','Shut down the guide in this browser. Persists across reloads.',()=>{
+        ['shutdown','Shut down.',()=>{
             try{localStorage.setItem(haltKey,'1');location.reload()}catch{print('Browser storage is unavailable.')}
         }]
     ]
