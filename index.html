@@ -321,7 +321,7 @@ int main(int argc, char *argv[]){
         printf("main (Tid (0x)%x vient de creer : (0x)%x\\n", (int)thr_main, (int)Threads[i]);
 +    }
     printf("------main Fin de main (0x)%x\\n", (int)thr_main);
-    return (0);
+    return 0;
 }
 +void *Un_Thread(void *arg){
     pthread_t mon_tid;
@@ -356,7 +356,7 @@ int main(int argc, char *argv[]){
     for (i = 1; i < NbThreads; i++)
         pthread_join(threads[i], NULL);
     printf("------main Fin de main (0x)%x\\n", (int)thr_main);
-    return (0);
+    return 0;
 }
 void Un_Thread(void){
     pthread_t mon_tid;
@@ -377,17 +377,17 @@ void Un_Thread(void){
 }`
 const end='    printf("------main Fin de main',exitLine='    pthread_exit(NULL);'
 const pause='+    sleep(1);',join='+    for (i = 0; i < NbThreads; i++)\n+        pthread_join(Threads[i], NULL);'
-const execLine='    execlp("ls", "ls", "-lR", "/", NULL);'
-const forkCode=`    f = fork();
-    if (f == 0){
-        printf("fils...\\n");
-        sleep(30);
+const execLine='+    execlp("ls", "ls", "-lR", "/", NULL);'
+const forkCode=`+    f = fork();
++    if (f == 0){
++        printf("fils...\\n");
++        sleep(30);
 +        _exit(0);
-    }
-    else {
-        printf("pere waiting....\\n");
-        wait(NULL);
-    }`
++    }
++    else {
++        printf("pere waiting....\\n");
++        wait(NULL);
++    }`
 const globals=`+sigset_t set;
 +pthread_barrier_t ready;
 +void display(int sig){
