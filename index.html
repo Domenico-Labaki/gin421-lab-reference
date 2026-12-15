@@ -1435,13 +1435,16 @@ function installShell(){
             print('Reading size · '+n+' px')
         }],
         ['call','Play the full 18-second recording.',()=>print(previewCall?previewCall():'Audio unavailable.')],
-        ['kill penguins','Remove all floating penguins.',()=>{$('#depths').replaceChildren();print('Colony cleared.')}],
+        ['kill','Remove all floating penguins.',()=>{$('#depths').replaceChildren();print('Colony cleared.')}],
         ['add [N]','Add penguins, up to 40 total.',add],
         ['pdf','Download the complete Den guide.',pdf],
         ['game','Play Extra Fizz, Extra Smint.',play],
         ['clear','Clear terminal output.',()=>log.replaceChildren()],
-        ['close','Close terminal (Esc).',()=>closeShell()],
-        ['exit','Leave the Den and reload the guide.',()=>location.reload()],
+        ['exit','Clear and exit the terminal.',()=>{
+            log.replaceChildren()
+            history.length=cursor=0
+            closeShell()
+        }],
         ['shutdown','Shut down.',()=>{
             try{localStorage.setItem(haltKey,'1');location.reload()}catch{print('Browser storage is unavailable.')}
         }]
