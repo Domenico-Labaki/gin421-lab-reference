@@ -254,7 +254,7 @@ html:has(#shell[open]){overflow:hidden}
 #tty textarea{display:block;field-sizing:content;resize:none;overflow:hidden;min-height:1lh;background:none;border:0;outline:0;font:inherit;color:inherit;caret-color:var(--blue);width:100%;min-width:0;padding:0;margin:0;overflow-wrap:anywhere}
 #consoleLog .manual{display:grid;grid-template-columns:minmax(130px,34%) 1fr;gap:6px 12px}
 #consoleLog b{color:var(--blue);font-weight:500}
-#shell canvas{margin:auto;width:min(100%,101dvh);min-height:0;aspect-ratio:4/3;touch-action:none;outline:none}
+#shell canvas{image-rendering:pixelated;margin:auto;width:min(100%,101dvh);min-height:0;aspect-ratio:4/3;touch-action:none;outline:none}
 .den.reading :is(article,article p,article h2,.line,aside p,aside code,aside summary,.refCard,#tip,#welcome p,#welcome #dock button){font-size:var(--reading)!important;line-height:1.55}
 @media(max-width:520px){#shell{font-size:var(--reading,14px)}#tty .entry{font-size:var(--reading,16px)}#consoleLog .manual{grid-template-columns:40% 1fr}#tty{padding:12px}}
 @media(prefers-reduced-motion:no-preference){#shell[open]{animation:bootShell .2s ease-out}@keyframes bootShell{from{transform:translateY(9px);opacity:0}}}
@@ -961,22 +961,24 @@ function penguins(src){
 let previewCall
 function denAmbience(ctx){
     const button=$('#theme')
-    const clips=[[.68,2.18,1.42],[3.34,1.97,.79],[11.73,1.95,1.12],[14.88,2.02,1.92]]
     const speaker='M3 9h4l5-4v14l-5-4H3z'
     paths.calls=speaker+'M16 8q4 4 0 8M19 5q7 7 0 14'
     paths.quiet=speaker+'M16 9l6 6m0-6-6 6'
-    let muted=false,timer,stopTimer,output,buffer,previous=-1,version=0
+    let muted=false,timer,output,buffer,version=0
     let gong=true,first=true,pending=false
     function schedule(){
         clearTimeout(timer)
-        if(!gong&&!muted&&!document.hidden&&!pending&&!output)timer=setTimeout(call,first?800:75000+Math.random()*90000)
+        if(!gong&&!muted&&!document.hidden&&!pending&&!output)timer=setTimeout(call,first?800:55000+Math.random()*40000)
     }
     function stop(){
         version++
         clearTimeout(timer)
-        clearTimeout(stopTimer)
         pending=false
-        output?.disconnect()
+        if(output){
+            output.onended=null
+            output.stop()
+            output.disconnect()
+        }
         output=null
         if(!gong)ctx.suspend().catch(()=>{})
     }
@@ -992,35 +994,18 @@ function denAmbience(ctx){
                 buffer=await ctx.decodeAudioData(bytes.buffer)
             }
             if(token!==version)return
-            const choices=clips.filter((_,i)=>i!==previous)
-            const clip=choices[Math.floor(Math.random()*choices.length)]
-            previous=clips.indexOf(clip)
-            const [offset,length,level]=clip
-            const rate=.66+Math.random()*.22
-            const start=ctx.currentTime,end=start+length/rate
-            const voice=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain()
-            voice.buffer=buffer
-            voice.playbackRate.value=rate
-            filter.type='highpass'
-            filter.frequency.value=105
-            amp.gain.setValueAtTime(0,start)
-            amp.gain.linearRampToValueAtTime(level,start+.24)
-            amp.gain.setValueAtTime(level,end-.52)
-            amp.gain.linearRampToValueAtTime(0,end)
-            output=ctx.createGain()
+            output=ctx.createBufferSource()
+            output.buffer=buffer
             output.connect(ctx.destination)
-            voice.connect(filter).connect(amp).connect(output)
-            for(const [seconds,gain] of [[.21,.32],[.41,.16],[.68,.07]]){
-                const delay=ctx.createDelay(),echo=ctx.createGain()
-                delay.delayTime.value=seconds
-                echo.gain.value=gain
-                amp.connect(delay).connect(echo).connect(output)
+            output.onended=()=>{
+                output.disconnect()
+                output=null
+                if(!gong)ctx.suspend().catch(()=>{})
+                schedule()
             }
-            voice.start(start,offset)
-            voice.stop(end)
+            output.start()
             pending=false
             first=false
-            stopTimer=setTimeout(()=>{stop();schedule()},(length/rate+.8)*1000)
         }catch{
             if(token===version){stop();schedule()}
         }
@@ -1050,23 +1035,26 @@ function denAmbience(ctx){
 }
 
 function fizzGame(canvas,best){
-    const c=canvas.getContext('2d')
-    const colors=['#73edff','#fff','#ff5066','#5594ff']
-    const keys=new Set()
-    let state='ready',x=320,goal=320,mints=[],particles=[],time=0,score=0,next=0,last=0,frame
+    const c=canvas.getContext('2d'),keys=new Set()
+    const rnd=Math.random,clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+    const white='#fff8e2',cyan='#6bfaff',red='#ff4465',ink='#080923',gold='#ffbc4d'
+    const cola=['#692336','#a83c21','#dd6625','#ffab43','#ffe5a0']
+    let state='ready',x=160,goal=160,mints=[],drops=[],pools=[],time=0,score=0,next=0,last=0,frame,lives=3,flash=0
     function start(){
         state='playing'
-        x=goal=320
+        x=goal=160
         mints=[]
-        particles=[]
-        time=score=next=0
+        drops=[]
+        pools=[]
+        lives=3
+        time=score=next=flash=0
         last=performance.now()
     }
     function key(e){
         const k=e.key.toLowerCase()
         if(!['arrowleft','arrowright','a','d',' ','enter'].includes(k))return
         e.preventDefault()
-        if(!e.repeat&&state!=='playing'&&state!=='burst')start()
+        if(!e.repeat&&(state==='ready'||state==='over'))start()
         keys.add(k)
     }
     canvas.onkeyup=e=>keys.delete(e.key.toLowerCase())
@@ -1074,121 +1062,257 @@ function fizzGame(canvas,best){
     function touch(e){
         if(state==='ready'||state==='over')start()
         const r=canvas.getBoundingClientRect()
-        goal=(e.clientX-r.left)*640/r.width
+        goal=(e.clientX-r.left)*320/r.width
     }
     canvas.onpointerdown=e=>{canvas.focus();canvas.setPointerCapture(e.pointerId);touch(e)}
     canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))touch(e)}
-    function label(text,y,size,color='#fff',pos=320){
+    function rect(px,py,w,h,color){
         c.fillStyle=color
-        c.font='bold '+size+'px Menlo,monospace'
-        c.textAlign='center'
-        c.fillText(text,pos,y)
+        c.fillRect(Math.round(px),Math.round(py),Math.round(w),Math.round(h))
     }
-    function dot(x,y,r,color){
-        c.fillStyle=color
-        c.beginPath()
-        c.arc(x,y,r,0,Math.PI*2)
-        c.fill()
+    const glyphs={
+        A:'0e11111f111111',B:'1e11111e11111e',C:'0f10101010100f',D:'1e11111111111e',E:'1f10101e10101f',F:'1f10101e101010',
+        G:'0f10101711110f',H:'1111111f111111',I:'1f04040404041f',J:'0702020212120c',K:'11121418141211',L:'1010101010101f',
+        M:'111b1515111111',N:'11191513111111',O:'0e11111111110e',P:'1e11111e101010',Q:'0e11111115120d',R:'1e11111e141211',
+        S:'0f10100e01011e',T:'1f040404040404',U:'1111111111110e',V:'11111111110a04',W:'1111111515150a',X:'11110a040a1111',
+        Y:'11110a04040404',Z:'1f01020408101f',0:'0e11131519110e',1:'040c040404040e',2:'0e11010204081f',3:'1e01010e01011e',
+        4:'02060a121f0202',5:'1f10101e01011e',6:'0e10101e11110e',7:'1f010204080808',8:'0e11110e11110e',9:'0e11110f01010e',
+        '!':'04040404040004',',':'00000000040408','/':'01010204081010','<':'00040810080400','>':'00040201020400','-':'0000001f000000'
+    }
+    const letters={}
+    for(const [ch,hex] of Object.entries(glyphs)){
+        letters[ch]=[]
+        hex.match(/../g).forEach((row,j)=>{
+            for(let i=0;i<5;i++)if(parseInt(row,16)&(16>>i))letters[ch].push([i,j])
+        })
+    }
+    function text(s,y,color=white,size=1,center=160){
+        const left=Math.floor(center-(s.length*6-1)*size/2)
+        for(let k=0;k<s.length;k++)for(const [i,j] of letters[s[k]]||[])rect(left+(k*6+i)*size,y+j*size,size,size,color)
+    }
+    function sprite(rows,px,py,palette,scale=1){
+        rows.forEach((row,j)=>{
+            for(let i=0;i<row.length;i++)if(palette[row[i]])rect(px+i*scale,py+j*scale,scale,scale,palette[row[i]])
+        })
+    }
+    const heart=['.rr.rr.','rwrrrrr','rrrrrrr','.rrrrr.','..rrr..','...r...']
+    const mint=['.....cc.....','....cwwc....','...cwwwwc...','...cwwwwc...','..cwwbbbwc..','..cwbwwwwc..','.cwwwbbwwwc.','.cwwwwwbwwc.','cwwwbbbwwwwc','cwwwwwwwwwwc','.cccccccccc.']
+    const logo=['...rrrrr...','..rrrrrrr..','.rrrrrrrrw.','rrrrrrrwwww','rrrrwwwwwww','wwwwwwwwbbb','wwwwwbbbbbb','wwbbbbbbbbb','.bbbbbbbbb.','..bbbbbbb..','...bbbbb...']
+    const brand=['111.111.111.111.111','101.100.101.100..1.','111.111.111.111..1.','100.100.100...1..1.','100.111.100.111.111']
+    function shake(){
+        return lives===2?Math.sin(time*48):lives===1?2.5*Math.sin(time*78):0
     }
     function bottle(){
+        const bx=Math.round(x+shake())
         c.save()
-        c.translate(x,350)
-        const path=new Path2D('M-12 0H12V21C12 34 28 37 28 56L25 91Q32 115 20 115H-20Q-32 115 -25 91L-28 56C-28 37 -12 34 -12 21Z')
-        const glass=c.createLinearGradient(-28,0,28,0)
-        ;['#122139','#72443a','#341f27','#170f20','#395476'].forEach((v,i)=>glass.addColorStop(i/4,v))
-        c.fillStyle=glass
-        c.fill(path)
-        c.strokeStyle='#99dfff'
-        c.lineWidth=2
-        c.stroke(path)
-        c.fillStyle='#1666ea'
-        c.fillRect(-27,52,54,41)
-        dot(0,65,10,'white')
-        c.fillStyle='#ed3044'
-        c.fill(new Path2D('M-9 65Q0 46 9 62Q1 69 -9 65'))
-        c.fillStyle='#1142b0'
-        c.fill(new Path2D('M-8 68Q0 69 9 64Q3 81 -8 68'))
-        label('PEPSI',89,14,'white',0)
-        c.fillStyle='#acf4ff'
-        c.fillRect(-15,-2,30,5)
-        c.fillRect(-14,7,28,2)
-        c.fillStyle='#ffffff77'
-        c.fillRect(-20,45,3,61)
+        c.translate(bx,172)
+        const edge=flash>0?red:cyan
+        for(let j=0;j<55;j++){
+            const w=j<11?6:j<24?6+Math.floor((j-10)*.75):j<44?16:j<49?14:15
+            rect(-w,j,w*2,1,edge)
+            rect(1-w,j,w*2-2,1,j<10?'#214777':'#441825')
+            rect(2-w,j,3,1,j<10?'#70bedb':'#a54228')
+            rect(w-4,j,2,1,'#210e29')
+            if(j<26)rect(2-w,j,1,1,white)
+        }
+        rect(-8,-1,16,4,edge)
+        rect(-6,0,12,2,ink)
+        rect(-7,6,14,2,white)
+        rect(-13,55,10,2,edge)
+        rect(3,55,10,2,edge)
+        for(let i=0;i<9;i++){
+            const y=47-(i*13+time*23)%36
+            rect((i*5)%9-4,y,1,1,gold)
+        }
+        rect(-15,24,30,21,'#1243b4')
+        rect(-12,24,23,21,'#1171ec')
+        rect(-11,24,2,21,'#489eff')
+        sprite(logo,-5,25,{r:'#ff223e',w:'#fff',b:'#073bb8'})
+        sprite(brand,-9,38,{1:'#fff'})
         c.restore()
     }
-    function update(dt){
-        if(state==='burst'){
-            for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=530*dt}
-            time+=dt
-            if(time>.9){state='over';particles=[];mints=[]}
+    function droplet(px,py,vx,vy,r,color,kind='soda'){
+        drops.push({x:px,y:py,vx,vy,r,color,kind})
+    }
+    function spill(){
+        const side=rnd()<.5?-1:1
+        const speed=(1-time)*rnd()
+        droplet(x+side*4,174+time*63,side*(15+speed*177),-speed*270-42,2+Math.floor(rnd()*4),cola[Math.floor(rnd()*5)])
+    }
+    function hit(){
+        flash=.3
+        lives--
+        if(lives){
+            for(let i=0;i<14;i++)droplet(x,172,rnd()*120-60,-60-rnd()*88,1+rnd()*2,i%2?gold:white,'foam')
             return
         }
-        if(state!=='playing')return
+        state='burst'
+        best=Math.max(score,best)
+        time=0
+        next=0
+        mints=[]
+        for(let i=0;i<55;i++){
+            const a=rnd()*Math.PI*2,v=40+rnd()*176
+            droplet(x,200,Math.cos(a)*v,Math.sin(a)*v-110,2+rnd()*4,[cyan,white,red,'#2685ff'][i%4],'shard')
+        }
+    }
+    function physics(dt){
+        const count=drops.length
+        for(let i=0;i<count;i++){
+            const p=drops[i]
+            p.vy+=440*dt
+            p.x+=p.vx*dt
+            p.y+=p.vy*dt
+            if(p.y>=229){
+                if(p.kind==='soda'){
+                    pools.push([p.x,229+Math.floor(rnd()*5),p.r*3])
+                    if(p.vy>110)for(let j=0;j<2;j++)droplet(p.x,228,(rnd()-.5)*135,-30-rnd()*75,1+rnd()*2,j?gold:'#d36523','splash')
+                }
+                p.done=true
+            }
+        }
+        drops=drops.filter(p=>!p.done)
+    }
+    function update(dt){
+        if(state!=='playing'&&state!=='burst')return
         time+=dt
+        flash=Math.max(0,flash-dt)
+        physics(dt)
+        if(state==='burst'){
+            while(next<time&&next<.82){
+                for(let i=0;i<4;i++)spill()
+                next+=.012
+            }
+            if(time>2.25){state='over';drops=[]}
+            return
+        }
         const dir=Number(keys.has('arrowright')||keys.has('d'))-Number(keys.has('arrowleft')||keys.has('a'))
-        if(dir)goal=x+dir*360*dt
+        if(dir)goal=x+dir*180*dt
         const old=x
-        x=Math.max(30,Math.min(610,x+Math.max(-480*dt,Math.min(480*dt,goal-x))))
+        x=clamp(x+clamp(goal-x,-240*dt,240*dt),19,301)
+        const bx=x+shake()
         if(time>=next){
-            mints.push({x:next===0||Math.random()<.47?x:24+Math.random()*592,y:0,v:Math.min(345,145+time*4)})
+            mints.push({x:next===0||rnd()<.47?x:12+rnd()*296,y:13,vy:Math.min(175,72+time*2),vx:0,passed:false})
             next=time+Math.max(.37,1-time*.016)
         }
         for(const m of mints){
-            const before=m.y
-            m.y+=dt*m.v
-            if(before<350&&m.y>=350){
-                const cross=old+(x-old)*(350-before)/(m.y-before)
-                if(Math.abs(m.x-cross)<=14){
-                    state='burst'
-                    best=Math.max(score,best)
-                    time=0
-                    particles=Array.from({length:110},(_,i)=>({x,y:370,vx:540*(Math.random()-.5),vy:-470*Math.random(),r:2+Math.random()*6,color:colors[i%4]}))
-                    return
+            if(m.bounced)m.vy+=345*dt
+            m.x+=m.vx*dt
+            m.y+=m.vy*dt
+            if(m.bounced)continue
+            const dx=m.x-bx,d=Math.abs(dx)
+            if(!m.passed&&m.y>=172){
+                m.passed=true
+                if(d<=6){
+                    m.done=true
+                    hit()
+                    if(!lives)return
+                    continue
                 }
                 score++
             }
+            const width=m.y<176?8:clamp(6+(m.y-182)*.75,6,16)
+            if(m.y>=167&&m.y<227&&d<width+5&&(d>6||m.passed)){
+                const side=Math.sign(dx)||1
+                m.bounced=true
+                if(!m.passed)score++
+                m.x=bx+side*(width+5)
+                m.vx=side*(75+Math.abs(x-old)/dt*.42+rnd()*40)
+                m.vy=-m.vy*(m.y<177?.82:.5)
+            }
         }
-        mints=mints.filter(m=>m.y<500)
+        mints=mints.filter(m=>!m.done&&m.y<248&&m.x>-10&&m.x<330)
+    }
+    const sky=c.createLinearGradient(0,0,0,235)
+    sky.addColorStop(0,'#060922')
+    sky.addColorStop(.7,'#231552')
+    sky.addColorStop(1,'#b63176')
+    function scenery(now){
+        c.fillStyle=sky
+        c.fillRect(0,0,320,240)
+        for(let i=0;i<64;i++){
+            const sx=i*137%320,sy=24+i*97%158
+            rect(sx,sy,1,1,(i+Math.floor(now/500))%7?'#634d9a':'#eee5ff')
+        }
+        for(let i=0;i<34;i++){
+            const y=180+(i*23)%39
+            rect(i*10,y,9,230-y,'#201544')
+            if(i%4===0)rect(i*10+2,y-8,1,9,'#251845')
+            for(let j=0;j<4;j++)if((i+j)%3)rect(i*10+2,y+4+j*5,2,2,i%3?'#703271':'#335495')
+        }
+        rect(0,229,320,11,'#090c29')
+        rect(0,229,320,1,'#ff68a2')
+        rect(0,234,320,1,'#542a78')
+        for(let i=-10;i<=10;i++)for(let j=1;j<11;j++)rect(160+i*(16+j*.35),229+j,2,1,'#542a78')
+    }
+    function explosion(){
+        if(time<.34){
+            const r=Math.floor(74*time/.34)
+            for(let i=0;i<24;i++){
+                const a=i*Math.PI/12
+                for(let j=0;j<5;j++){
+                    const dist=(r-j*3)*(i%2?.68:1)
+                    rect(x+Math.cos(a)*dist-2,198+Math.sin(a)*dist-2,5,5,[red,gold,gold,white,white][j])
+                }
+            }
+        }
+        if(time<.86){
+            const floor=174+time*63
+            for(let i=0;i<5;i++){
+                const speed=(1-time)*240
+                for(let j=0;j<23;j++){
+                    const t=j*.014
+                    const y=floor-speed*t+220*t*t
+                    if(y>229)break
+                    rect(x+(i-2)*t*76+Math.sin(j+time*25)*2-2,y,5,5,cola[(i+j%2)%5])
+                }
+            }
+        }
+        text('F I Z Z !',75,red,2)
+        text('F I Z Z !',73,white,2)
     }
     function draw(now){
-        const dt=Math.min(.04,(now-last)/1000)
+        let dt=Math.min(.05,(now-last)/1000)
         last=now
-        if(!document.hidden)update(dt)
-        c.setTransform(1.5,0,0,1.5,0,0)
-        const sky=c.createLinearGradient(0,0,0,480)
-        sky.addColorStop(0,'#070c1c')
-        sky.addColorStop(1,'#112c50')
-        c.fillStyle=sky
-        c.fillRect(0,0,640,480)
-        for(let i=1;i<58;i++)dot(i*179%640,480-(i*113+now*.013)%480,i%3+1,'#90e8ff29')
-        c.fillStyle='#64dfff35'
-        c.fillRect(0,350,640,1)
+        if(!document.hidden)while(dt>0){
+            const step=Math.min(dt,1/120)
+            update(step)
+            dt-=step
+        }
+        scenery(now)
+        for(const [u,v,w] of pools){
+            rect(u-w/2,v,w,3,'#9c3923')
+            rect(u-w/2,v,w,1,'#f28a38')
+        }
         for(const m of mints){
             c.save()
-            c.translate(m.x,m.y)
-            c.rotate(m.y*.012)
-            c.lineJoin='round'
-            c.lineWidth=7
-            c.strokeStyle='#9cf5ff'
-            const t=new Path2D('M0 -11L11 8H-11Z')
-            c.fillStyle='white'
-            c.stroke(t)
-            c.fill(t)
-            label('S',6,15,'#1b5495',0)
+            c.translate(Math.round(m.x),Math.round(m.y))
+            if(m.bounced)c.rotate(Math.floor(time*16)*Math.PI/2)
+            sprite(mint,-6,-5,{c:m.bounced?gold:cyan,w:'#fff',b:'#1744b2'})
             c.restore()
         }
         if(state==='ready'||state==='playing')bottle()
-        for(const p of particles)dot(p.x,p.y,p.r,p.color)
-        c.fillStyle='#070c1cee'
-        c.fillRect(0,0,640,45)
-        label('DODGED '+score,29,17,'#8becff',80)
-        label('BEST '+best,29,17,'#ff8b9a',570)
-        if(state==='burst')label('F I Z Z !',234,54,'#ff607c')
+        if(state==='burst')explosion()
+        for(const p of drops){
+            if(p.kind==='soda')rect(p.x-p.vx*.012,p.y-p.vy*.012,p.r,p.r,'#86301f')
+            rect(p.x,p.y,p.r,p.kind==='shard'?2:p.r,p.color)
+            if(p.kind==='soda')rect(p.x,p.y,1,1,white)
+        }
+        rect(0,0,320,22,ink)
+        rect(0,22,320,1,'#483078')
+        text('DODGED '+score,8,cyan,1,46)
+        text('BEST '+best,8,gold,1,276)
+        for(let i=0;i<3;i++)sprite(heart,133+i*20,5,i<lives?{r:red,w:white}:{r:'#432750',w:'#634072'},2)
+        if(state==='playing'&&flash>0)text('-1',145+flash*40,red,1,x)
         if(state==='ready'||state==='over'){
-            label(state==='ready'?'EXTRA FIZZ, EXTRA SMINT':'BOTTLE BURST!',166,35)
-            label('Keep Smints out of the bottle.',211,20,'#9cecff')
-            label('← →  /  A D  /  drag to move',251,19)
-            label('Enter or tap to '+(state==='ready'?'start':'retry'),302,21,'#ff8295')
+            const title=state==='ready'?'EXTRA FIZZ, EXTRA SMINT':'BOTTLE BURST!'
+            text(title,64,'#b32074',2)
+            text(title,61,white,2)
+            text(state==='ready'?'KEEP SMINTS OUT OF THE BOTTLE':'MINTS DODGED  '+score,91,cyan)
+            text('< >  /  A D  /  DRAG TO MOVE',111)
+            rect(85,132,150,20,'#932045')
+            rect(85,130,150,20,red)
+            text('ENTER OR TAP TO '+(state==='ready'?'START':'RETRY'),137,ink)
         }
         frame=requestAnimationFrame(draw)
     }
@@ -1204,7 +1328,7 @@ function installShell(){
     const shell=document.createElement('dialog')
     shell.id='shell'
     shell.setAttribute('aria-label','Knoppix Den terminal')
-    shell.innerHTML='<div class="titlebar">'+icon('terminal')+'<strong>KNOPPIX DEN / TTY 01</strong><button aria-label="Close terminal">'+icon('close')+'</button></div><div id="tty"><div id="consoleLog" role="log"></div><form class="entry"><span>root@den:~#</span><textarea rows="1" enterkeyhint="send" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100"></textarea></form></div><canvas hidden tabindex="0" width="960" height="720" aria-label="Extra Fizz, Extra Smint"></canvas>'
+    shell.innerHTML='<div class="titlebar">'+icon('terminal')+'<strong>KNOPPIX DEN / TTY 01</strong><button aria-label="Close terminal">'+icon('close')+'</button></div><div id="tty"><div id="consoleLog" role="log"></div><form class="entry"><span>root@den:~#</span><textarea rows="1" enterkeyhint="send" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100"></textarea></form></div><canvas hidden tabindex="0" width="320" height="240" aria-label="Extra Fizz, Extra Smint"></canvas>'
     body.append(shell)
     const tty=$('#tty'),log=$('#consoleLog'),form=$('#shell form'),input=$('#shell textarea'),canvas=$('#shell canvas'),title=$('#shell strong'),button=$('#shell button')
     const history=[],palette={red:355,amber:40,green:144,cyan:186,purple:272}
@@ -1301,7 +1425,7 @@ function installShell(){
             root.style.setProperty('--reading',n+'px')
             print('Reading size · '+n+' px')
         }],
-        ['call','Play a penguin call now.',()=>print(previewCall?previewCall():'Audio unavailable.')],
+        ['call','Play the full 18-second recording.',()=>print(previewCall?previewCall():'Audio unavailable.')],
         ['kill penguins','Remove all floating penguins.',()=>{$('#depths').replaceChildren();print('Colony cleared.')}],
         ['add [N]','Add penguins, up to 40 total.',add],
         ['pdf / export pdf','Download the complete Den guide.',pdf],
@@ -1326,6 +1450,7 @@ function installShell(){
         if(e.isComposing)return
         if(e.key==='Enter'){
             e.preventDefault()
+            e.stopPropagation()
             form.requestSubmit()
         }else if(e.ctrlKey&&e.key==='l'){
             e.preventDefault()
