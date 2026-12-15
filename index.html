@@ -1455,8 +1455,8 @@ function swingGame(canvas,best){
     const noise=n=>mod(sin(n*71.133+67)*8761,1)
     const ink='#100f26',white='#fff5df',red='#ff344b',mint='#58f9da',yellow='#ffcf56'
     const pitch=88,keys=new Set(),fingers=new Map(),blocks=new Map(),defeated=new Set()
-    let W,H,F,mid,horizon,image,pixels,depth,rx,rz,groundRows,camX,camY,camZ,sn,cs
-    let p,mode='ready',frame,last=0,age,distance,foes,health,inv,web,aim,held,reel,side,turn,ground,wall,hit,cast,dash,notice,ttl,impact,tilt,walk
+    let drawnMode,W,H,F,mid,horizon,image,pixels,depth,rx,rz,groundRows,camX,camY,camZ,sn,cs
+    let p,mode='ready',frame,last=0,age,distance,foes,health,inv,web,aim,held,side,turn,ground,wall,hit,cast,dash,notice,ttl,impact,tilt,walk
     let local=[],solid=[],hooks=[],crooks=[],sparks=[],buttons=[]
     const palette=[],swatches=new Map()
     function rgb(col){
@@ -1528,6 +1528,7 @@ function swingGame(canvas,best){
         depth=new Float32Array(W*H)
         rx=new Float32Array(W);rz=new Float32Array(W);groundRows=new Float32Array(H)
         ctx.imageSmoothingEnabled=false
+        drawnMode=null
     }
     const observer=new ResizeObserver(resize)
     observer.observe(canvas)
@@ -1551,6 +1552,8 @@ function swingGame(canvas,best){
                 anchor(a,o.top,b)
                 if(h>49)anchor(a,o.top-31,b)
             }
+            for(const a of [o.l,o.r])anchor(a,o.top,z)
+            for(const b of [o.b,o.f])anchor(x,o.top,b)
             return o
         }
         function crane(cx,cy,cz,type,dir){
@@ -1574,7 +1577,8 @@ function swingGame(canvas,best){
             const hook=point(30)
             bar(hook,[hook[0],hook[1]-15,hook[2]],ink,.22)
             add(hook[0],hook[1]-16,hook[2],2,2,2,col)
-            anchor(...tip);anchor(...apex);anchor(...hook)
+            for(let k=4;k<40;k+=4)anchor(...point(k))
+            anchor(...tip);anchor(...apex)
         }
         const style=mod(i*3+j+floor(n(2)*5),6),w=48+floor(n(4)*11),d=48+floor(n(5)*11)
         const site=i===-1&&j===0||n(8)<.155&&(i!==0||j!==0)&&j!==-1
@@ -1594,7 +1598,9 @@ function swingGame(canvas,best){
                 }
             }
             y+=20
-            surfaces.push(add(x,y-.6,z,w,.6,d,'#916561'))
+            add(x,y-.6,z,w,.6,d,'#916561')
+            surfaces.push({...surfaces[0],y:y-20,top:y})
+            for(const a of [x-w/2,x+w/2])for(const b of [z-d/2,z+d/2])anchor(a,y,b)
             crane(x+(i<0?1:-1)*(w/2-6),y,z-9,i===-1&&j===0?0:floor(n(17)*3),i<0?1:-1)
         }else{
             tower(0,w,d,y,style)
@@ -1711,10 +1717,14 @@ function swingGame(canvas,best){
         }
     }
     const sunset=['#351e54','#4b2964','#653572','#814074','#a14779','#be5075','#d45b70','#f57265','#ff8b68','#ffac74','#ffc580','#ffda96'].map(rgb)
+    function recoverCamera(){
+        return min(1,(move.duration-hit)*7,hit*5)
+    }
     function world(){
         sn=sin(p.yaw);cs=cos(p.yaw)
         const back=12
-        camX=p.x-back*sn;camZ=p.z-back*cs;camY=p.y+4.8
+        const offset=move?move.sign*recoverCamera()*3.6:0
+        camX=p.x-back*sn+offset*cs;camZ=p.z-back*cs-offset*sn;camY=p.y+4.8
         horizon=round(H*.61-3.35*F/back+tilt)
         depth.fill(1e6)
         for(let x=0;x<W;x++){
@@ -1772,39 +1782,77 @@ function swingGame(canvas,best){
     function choose(){
         const s=sin(p.yaw),c=cos(p.yaw)
         let best=Infinity,point=null
+        const steer=clamp(Number(keys.has('d'))-Number(keys.has('a'))+turn,-1,1)
         for(const a of hooks){
             const dx=a.x-p.x,dz=a.z-p.z,dy=a.y-p.y-2
             const along=dx*s+dz*c,lateral=dx*c-dz*s
             if(dy<9||dy>135||along<10||along>119||abs(lateral)>along*1.1+8)continue
-            const value=abs(along-42)+abs(lateral-side*12)*.86+abs(dy-37)*.48
+            const value=abs(along-46)*.76+abs(lateral-(steer?steer*24:side*3))*1.32+abs(dy-32)*.42
             if(value<best&&clearPath(a)){best=value;point=a}
         }
         return point
     }
+    const gravity=16
+    const ease=t=>t*t*(3-2*t)
+    const follow=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt))
+    let lean,land,launch,runWeight,grip,air,wallTime,wallNormal,stagger,move,handed,accumulator=0
     function reset(){
+        accumulator=0
         p={x:1,y:66,z:-32,vx:0,vy:1,vz:25,yaw:0}
-        age=distance=foes=inv=reel=hit=turn=ttl=impact=tilt=walk=0
-        web=dash=cast=null;ground=wall=held=false;side=-1;health=3
+        age=distance=foes=inv=hit=turn=ttl=impact=tilt=walk=0
+        lean=land=launch=runWeight=grip=wallTime=stagger=air=0
+        web=dash=cast=move=wallNormal=null
+        ground=wall=held=false;side=-1;handed=1;health=3
         cell='';sparks=[];blocks.clear();defeated.clear();refresh();aim=choose()
     }
     function say(s,t=.95){notice=s;ttl=t}
     function attach(){
+        if(held)return
+        held=true
         aim=choose()
-        if(!aim||dash)return
-        const dx=aim.x-p.x,dy=aim.y-p.y-2,dz=aim.z-p.z
-        web={...aim,len:hypot(dx,dy,dz),duration:0}
-        if(ground)p.vy=max(p.vy,14)
-        ground=false
-        side=dx*cos(p.yaw)-dz*sin(p.yaw)>0?-1:1
-    }
-    function release(boost){
-        if(!web)return
-        if(boost){
-            const power=clamp(web.duration*1.9,.25,1)
-            p.vy=min(28,p.vy+power*5)
-            p.vx+=sin(p.yaw)*power*3;p.vz+=cos(p.yaw)*power*3
+        if(!aim||dash){
+            aim=null
+            say(dash?'FINISH ATTACK FIRST':'NO ANCHOR  /  RETRY')
+            return
         }
-        web=null;reel=.13
+        const dx=aim.x-p.x,dy=aim.y-p.y-2,dz=aim.z-p.z
+        const len=hypot(dx,dy,dz)
+        const hand=dx*cos(p.yaw)-dz*sin(p.yaw)>0?1:-1
+        web={...aim,len,hand,taut:false,duration:0,catching:true,clearance:max(5,aim.y-9)}
+        side=-hand
+        launch=0
+        if(ground||wall){
+            p.vy=max(p.vy,12)
+            p.vx+=sin(p.yaw)*6;p.vz+=cos(p.yaw)*6
+        }
+        ground=wall=false
+    }
+    function release(){
+        held=false
+        if(!web)return
+        launch=ground?0:.55
+        web=null
+    }
+    // A slack line can shorten on the initial catch. Once loaded it only pulls.
+    function constrain(dt){
+        const dx=p.x-web.x,dy=p.y+2-web.y,dz=p.z-web.z
+        const len=max(.001,hypot(dx,dy,dz))
+        if(dt){
+            web.duration+=dt
+            if(web.catching)web.len=min(len,web.len)
+            if(web.len>web.clearance&&p.y<24){
+                web.len=max(web.clearance,web.len-dt*min(14,(24-p.y)*.8))
+            }
+        }
+        const radial=(p.vx*dx+p.vy*dy+p.vz*dz)/len
+        web.taut=len>=web.len-.025&&radial>=-.05
+        if(len<web.len)return
+        if(radial>0){
+            web.catching=false
+            p.vx-=dx*radial/len;p.vy-=dy*radial/len;p.vz-=dz*radial/len
+        }
+        const correction=(len-web.len)/len
+        p.x-=dx*correction;p.y-=dy*correction;p.z-=dz*correction
     }
     function closest(radius){
         let found=null,range=radius
@@ -1819,118 +1867,157 @@ function swingGame(canvas,best){
     }
     function strike(e,type){
         const webbed=e.stun>age
+        e.recoil=age+.25
         if(type==='c'){
             e.stun=age+4
             say('WEB STUN',.7)
         }else{
             e.hp-=webbed||type==='x'?2:1
-            e.stun=age+.7
+            e.stun=age+.78
             if(e.hp<=0){
                 defeated.add(e.id);foes++
                 say('K.O.  +100')
-                p.vy=13
+                e.down=age+.42
+                p.vy=max(p.vy,type==='x'?8:3)
             }else say('HIT',.4)
         }
-        impact=type==='c'?0:.26
+        impact=type==='c'?0:.24
         for(let i=0;i<18;i++)sparks.push({x:e.x,y:e.y+1,z:e.z,vx:sin(i*2.4)*9,vz:cos(i*2.4)*9,vy:i%8*2,life:.4,col:type==='c'?mint:yellow})
     }
     function fight(type){
-        if(dash||hit>0)return
+        if(dash||hit>0||stagger>.18)return
         const e=closest(type==='z'?16:type==='c'?76:52)
+        const sign=e?(e.x-p.x)*cos(p.yaw)-(e.z-p.z)*sin(p.yaw)>0?1:-1:-handed
+        handed=sign
         cast=null
-        hit=type==='z'?.28:.5
-        if(!e){say('MOVE CLOSER',.52);return}
-        if(type==='c'){cast=e;strike(e,type);return}
-        release(false)
-        dash={e,type,x:p.x,y:p.y,z:p.z,t:0}
+        if(type==='c'){
+            hit=.46
+            move={type,sign,duration:hit,contact:.14}
+            if(e)cast=e
+            else say('NO TARGET',.4)
+            return
+        }
+        const d=e?hypot(e.x-p.x,e.z-p.z,e.y-p.y):0
+        const duration=type==='x'?.28+d/104:.16+d/82
+        hit=duration+(type==='x'?.29:.19)
+        move={type,sign,duration:hit,contact:duration}
+        if(!e){say('MOVE CLOSER',.43);return}
+        const reach=hypot(e.x-p.x,e.z-p.z)||1
+        const stop=min(1.45,reach*.7)
+        const end={x:e.x+(p.x-e.x)*stop/reach,z:e.z+(p.z-e.z)*stop/reach,y:e.y}
+        if(web&&hypot(end.x-web.x,end.y+2-web.y,end.z-web.z)>web.len+.1){
+            say('RELEASE TO ATTACK',.65)
+            return
+        }
+        dash={e,type,x:p.x,y:p.y,z:p.z,t:0,duration,end}
     }
-    function collisions(old){
-        wall=false;ground=false
-        if(p.y<=0){p.y=0;ground=true;p.vy=max(0,p.vy)}
+    function collisions(old,dt){
+        const wasGrounded=ground,wasWall=wall
+        ground=wall=false
+        function stand(y){
+            if(!wasGrounded)land=clamp(-p.vy/38,.12,1)
+            p.y=y;ground=true;p.vy=max(0,p.vy)
+        }
+        if(p.y<=0)stand(0)
         for(const o of solid){
             const r=.72
             if(p.x<o.l-r||p.x>o.r+r||p.z<o.b-r||p.z>o.f+r||p.y>o.top||p.y+2<o.y)continue
-            if(old.y>=o.top-.1&&p.vy<=0){
-                p.y=o.top;p.vy=0;ground=true;continue
-            }
+            if(old.y>=o.top-.05&&p.vy<=0){stand(o.top);continue}
             const gaps=[abs(p.x-o.l+r),abs(p.x-o.r-r),abs(p.z-o.b+r),abs(p.z-o.f-r)]
-            const k=gaps.indexOf(min(...gaps))
-            const toward=abs(k<2?p.vx:p.vz)
-            if(k<2){p.x=k?o.r+r:o.l-r;p.vx=0}
-            else{p.z=k===3?o.f+r:o.b-r;p.vz=0}
+            const k=gaps.indexOf(min(...gaps)),normal=k%2?1:-1
+            const toward=max(0,-normal*(k<2?p.vx:p.vz))
+            wallNormal={x:k<2?normal:0,z:k>=2?normal:0}
+            if(k<2){p.x=k?o.r+r:o.l-r;p.vx+=normal*toward}
+            else{p.z=k===3?o.f+r:o.b-r;p.vz+=normal*toward}
             wall=true
-            if(!keys.has('s'))p.vy=max(p.vy,held||keys.has('w')?24:14,min(35,toward*.82))
+            if(!wasWall&&!keys.has('s')&&toward>4)p.vy=max(p.vy,min(25,toward*.73))
         }
+        if(ground)wallTime=0
+        else if(wall)wallTime+=dt
+        else if(!wasWall)wallTime=max(0,wallTime-dt*3)
     }
     function motion(dt){
-        const old={x:p.x,y:p.y,z:p.z}
-        const steering=Number(keys.has('d'))-Number(keys.has('a'))+turn
-        const speed=hypot(p.vx,p.vz),brake=keys.has('s'),gas=keys.has('w')
-        p.yaw+=clamp(steering,-1,1)*dt*(brake?2.88:1.98)
-        const sx=sin(p.yaw),sz=cos(p.yaw)
-        let forward=p.vx*sx+p.vz*sz
-        let lateral=p.vx*sz-p.vz*sx
-        const desired=brake?-12:gas?48:ground?15:27
-        forward+=clamp(desired-forward,-dt*(brake?60:ground?19:5),dt*(gas||ground?38:17))
-        lateral*=Math.exp(-dt*(steering?6:3))
-        p.vx=forward*sx+lateral*sz;p.vz=forward*sz-lateral*sx
-        p.vy=max(-47,p.vy-25*dt)
-        if(held&&web&&p.y<14&&p.vy<0)p.vy=max(p.vy,-p.y*.8)
-        if(held&&!web&&reel<=0){
-            attach()
-            if(!web)reel=.12
-        }
-        p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt
-        if(web){
-            web.duration+=dt
-            const dx=p.x-web.x,dy=p.y+2-web.y,dz=p.z-web.z
-            const len=max(.01,hypot(dx,dy,dz))
-            const pull=clamp(6+max(0,32-p.y)*.84+max(0,22-speed)*.38,6,30)
-            web.len=max(9,web.len-dt*pull)
-            if(len>web.len){
-                const stretch=(len-web.len)/len
-                p.x-=dx*stretch;p.y-=dy*stretch;p.z-=dz*stretch
-                const radial=(p.vx*dx+p.vy*dy+p.vz*dz)/len
-                const impulse=max(0,radial+pull)/len
-                p.vx-=dx*impulse;p.vy-=dy*impulse;p.vz-=dz*impulse
-            }
-            if(dx*sx+dz*sz>13||web.duration>2.5||!clearPath(web))release(true)
-        }
+        const steering=clamp(Number(keys.has('d'))-Number(keys.has('a'))+turn,-1,1)
+        const gas=keys.has('w'),brake=keys.has('s')
         const horizontal=hypot(p.vx,p.vz)
-        if(horizontal>55){p.vx*=55/horizontal;p.vz*=55/horizontal}
-        p.vy=min(p.vy,34)
-        collisions(old)
+        p.yaw+=steering*dt*(ground?2.55:2.03)
+        const sx=sin(p.yaw),sz=cos(p.yaw)
+        if(ground){
+            const desired=brake?-6:gas?14:0
+            p.vx=follow(p.vx,desired*sx,gas||brake?8:5,dt)
+            p.vz=follow(p.vz,desired*sz,gas||brake?8:5,dt)
+        }else{
+            const delta=Math.atan2(sx*p.vz-sz*p.vx,sx*p.vx+sz*p.vz)
+            const angle=clamp(delta,-dt*1.82,dt*1.82)*(steering||gas?1:0)
+            const vx=p.vx*cos(angle)+p.vz*sin(angle)
+            const vz=p.vz*cos(angle)-p.vx*sin(angle)
+            const drag=Math.exp(-dt*(brake?1.45:.018))
+            const force=gas?max(0,1-horizontal/46)*(web?15:7):0
+            p.vx=vx*drag+sx*force*dt
+            p.vz=vz*drag+sz*force*dt
+            if(wall&&gas&&wallTime<1.4)p.vy=follow(p.vy,12,6,dt)
+        }
+        const old={x:p.x,y:p.y,z:p.z}
+        p.vy=max(-54,p.vy-gravity*dt)
+        p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt
+        if(web)constrain(dt)
+        collisions(old,dt)
+        if(web&&(ground||wall)){
+            constrain(0)
+            collisions(old,0)
+        }
         distance+=hypot(p.x-old.x,p.z-old.z)
-        walk+=dt*speed*.52
+        walk+=dt*min(19,hypot(p.vx,p.vz,wall?p.vy:0))*1.24
     }
     function step(dt){
         age+=dt
-        inv=max(0,inv-dt);hit=max(0,hit-dt);impact=max(0,impact-dt)
-        ttl=max(0,ttl-dt);reel=max(0,reel-dt)
+        inv=max(0,inv-dt);impact=max(0,impact-dt);ttl=max(0,ttl-dt)
+        launch=max(0,launch-dt);land=max(0,land-dt*3.6);stagger=max(0,stagger-dt)
+        hit=max(0,hit-dt)
+        if(!hit){move=null;cast=null}
+        if(cast&&move.duration-hit>=move.contact&&!move.fired){
+            move.fired=true
+            if(clearPath({x:cast.x,y:cast.y+1.4,z:cast.z}))strike(cast,'c')
+        }
         if(dash){
             dash.t+=dt
-            const e=dash.e,t=min(1,dash.t/(dash.type==='x'?.32:.19))
-            p.x=dash.x+(e.x-dash.x)*t;p.z=dash.z+(e.z-dash.z)*t
-            p.y=dash.y+(e.y-dash.y)*t+sin(t*Math.PI)*2
+            const a=dash,e=a.e,t=min(1,a.t/a.duration)
+            const u=t<.18?t*t*.8:.02592+.97408*(1-clamp((1-t)/.82,0,1)**1.28)
+            const old={x:p.x,y:p.y,z:p.z}
+            p.x=a.x+(a.end.x-a.x)*u;p.z=a.z+(a.end.z-a.z)*u
+            p.y=a.y+(a.end.y-a.y)*u+sin(u*Math.PI)*(a.type==='x'?3.3:.8)
+            ground=wall=false
+            if(web)constrain(dt)
+            collisions(old,dt)
             if(t>=1){
-                p.vx=sin(p.yaw)*8;p.vz=cos(p.yaw)*8;p.vy=0
-                strike(e,dash.type);dash=null
+                p.vx*=.23;p.vz*=.23;p.vy=0
+                if(hypot(p.x-e.x,p.y-e.y,p.z-e.z)<3)strike(e,a.type)
+                dash=null
             }
         }else motion(dt)
         refresh()
         for(const e of crooks){
-            if(defeated.has(e.id)||e.stun>age||inv||dash)continue
-            if(hypot(e.x-p.x,e.z-p.z,e.y-p.y)<3.6){
-                inv=1.6;health--;p.vy=12;say('HIT  -1')
-                if(!health){mode='over';best=max(best,points());held=false;keys.clear()}
-            }
+            if(defeated.has(e.id)||e.stun>age||inv||dash){e.windup=0;continue}
+            if(hypot(e.x-p.x,e.z-p.z,e.y-p.y)<4){
+                e.windup=(e.windup||0)+dt
+                if(e.windup<.31)continue
+                inv=1.5;stagger=.32;health--;p.vy=6;say('HIT  -1')
+                p.vx-=sin(p.yaw)*7;p.vz-=cos(p.yaw)*7
+                if(!health){mode='over';best=max(best,points());release();keys.clear()}
+            }else e.windup=0
         }
         for(const s of sparks){
             s.x+=s.vx*dt;s.z+=s.vz*dt;s.y+=s.vy*dt
             s.vy-=29*dt;s.life-=dt
         }
         sparks=sparks.filter(s=>s.life>0)
-        tilt+=(clamp(p.vy*.88,-27,17)-tilt)*dt*3
+        const steer=Number(keys.has('d'))-Number(keys.has('a'))+turn
+        const across=p.vx*cos(p.yaw)-p.vz*sin(p.yaw)
+        lean=follow(lean,clamp(steer*.48+across*.026,-1,1),9,dt)
+        runWeight=follow(runWeight,ground||wall?1:0,17,dt)
+        grip=follow(grip,web?1:0,21,dt)
+        air=follow(air,clamp(p.vy/23,-1,1),8,dt)
+        tilt=follow(tilt,clamp(p.vy*.65,-22,16),3,dt)
     }
     function points(){return floor(distance)+foes*100}
     function rect(x,y,w,h,col){
@@ -1952,54 +2039,121 @@ function swingGame(canvas,best){
         })
     }
     const hood=['....rrrrrr...','..rrrroorrr..','.rrrroooorrr.','.roooooooorrk','roooooooooork','roorooooorrkk','roorooooorkwk','roooooooorkwk','rdoooooorrkkk','.ddooooorrkk.','.ddrrrrrrkk..','..dddddddd...']
+    const mask=['....rrrrrr...','..rrrrrrrrr..','.rrkkkkkkkrr.','.rkkkkkkkkkr.','rrkwkkkkkwkrr','rrkwwkkkwwkrr','rokwwwwwwwkor','rokkwwkwwkkor','rokkkkkkkkkor','.odkkkkkkkdo.','.oddrkkkkddo.','..dddddddd...']
     const coat=['..aaakkkkkaaa..','.attakkrkkatta.','attakrkrkrkatta','tttakrrrrrkattt','tttakkrrrkkattt','tttakrrrrrkattt','dttakkrkrkkattd','ddtakkrrrkkatdd','..takkkrkkkat..','..takkkkkkkat..','..dakkkkkkkad..','..ddkkbbbbbdd..','...kkkkkkkkk...']
     const suit={r:'#ff2748',o:'#c00e34',d:'#072b3b',a:'#21b6ae',t:'#097179',k:'#0e1029',b:'#282550',w:white}
     function hero(){
-        const a=view(p.x,p.y,p.z)
-        const s=clamp(round(F/225),1,2)
-        const cx=round(a.x),cy=round(a.y-21*s)
-        const run=ground||wall?sin(walk):0
+        const a=view(p.x,p.y,p.z),s=clamp(round(F/225),1,2)
+        const cx=round(a.x),stride=sin(walk),speed=hypot(p.vx,p.vz)
+        const energy=clamp(speed/11,0,1),running=runWeight*energy
+        const tuck=land*6+running*abs(stride)*2
+        const cy=round(a.y-(21-tuck)*s)
+        const elapsed=move?move.duration-hit:0
+        const progress=move?clamp(elapsed/move.contact,0,1):0
+        const recover=move?ease(clamp(hit/(move.duration-move.contact),0,1)):0
+        const wind=sin(min(1,progress*1.9)*Math.PI)*recover
+        const extend=ease(clamp((progress-.36)/.64,0,1))*recover
+        const kick=move?.type==='x'?extend:0,punch=move?.type==='z'?extend:0
+        const sling=move?.type==='c'?extend:0
+        const sign=move?.sign||1
+        const side=web?.hand||1
         const hand=web?view(web.x,web.y,web.z):null
-        const side=web&&hand.x<cx?-1:1
-        const gripX=side*10,gripY=-21
-        if(web){
-            const X=hand.d>1?hand.x:cx+side*W,Y=hand.d>1?hand.y:-H
-            const x=cx+s*gripX,y=cy+s*gripY
-            const slack=clamp(web.len-hypot(p.x-web.x,p.y+2-web.y,p.z-web.z),0,17)
-            let a=x,b=y
-            for(let j=1;j<=8;j++){
-                const t=j/8,u=x+(X-x)*t,v=y+(Y-y)*t+4*t*(1-t)*slack
-                stroke(a,b,u,v,1,white)
-                a=u;b=v
-            }
-            if(hand.d>1)rect(X-2,Y-2,4,4,mint)
-        }
-        if(inv&&floor(age*12)%2)return
-        ctx.save();ctx.translate(cx,cy);ctx.scale(s,s)
-        function limb(x,y,X,Y,n,col){
-            stroke(x,y,X,Y,n+2,ink);stroke(x,y,X,Y,n,col)
-        }
+        const ahead=web?(web.x-p.x)*sn+(web.z-p.z)*cs:0
+        const lateral=web?(web.x-p.x)*cs-(web.z-p.z)*sn:0
+        const vertical=web?web.y-p.y-2:0
+        const angle=web?Math.atan2(lateral,max(5,vertical)):0
+        const reach=web?clamp(1-ahead/web.len,0,1):0
+        const fly=(1-runWeight)*(1-grip)
+        const spread=sin(launch/.55*Math.PI)
+        const facing=p.vx*sn+p.vz*cs
+        const bank=grip*side*(.26-.57*reach)+fly*air*.24
+        const leanAngle=clamp(bank+lean*.47+angle*.64+sign*(punch*.45-kick*.68-wind*.25)-stagger*.98,-1.18,1.18)
+        const co=cos(leanAngle),si=sin(leanAngle)
+        const point=(x,y)=>[round(x*co-y*si),round(x*si+y*co)]
+        const armSide=web?side:wall?(wallNormal.x*cs-wallNormal.z*sn>0?-1:1):1
+        const pose=[]
         for(const d of [-1,1]){
-            const k=d*(ground||wall?4:9),lift=ground||wall?11+run*d*3:d<0?12:6
-            const toe=dash&&dash.type==='x'&&d===1?19:d*(ground?4:11)
-            const foot=ground||wall?19-min(6,max(0,run*d*7)):d<0?19:12
-            limb(d*3,3,k,lift,5,'#273053');limb(k,lift,toe,foot,3,ink)
-            rect(toe-2,foot-1,5,4,red);rect(toe-2,foot+2,5,1,white);rect(toe,foot,2,1,white)
-            const reaching=web&&side===d||wall&&d===1
-            const elbow=d*(reaching?9:11),ey=reaching?-12:ground?-3+run*d*5:1
-            const fist=reaching?gripX:dash?d*9:d*14
-            const fy=reaching?gripY:dash||cast&&hit>0?-13:ground?ey-6:4
-            limb(d*5,-6,elbow,ey,5,'#0e9896');limb(elbow,ey,fist,fy,4,'#12626d')
-            stroke(d*5,-8,elbow,ey-2,1,mint)
-            rect(fist-2,fy-2,4,4,ink);rect(fist-1,fy-1,3,2,red)
-        }
-        sprite(coat,-7,-8,suit);sprite(hood,-6,-18,suit)
-        if(impact>0){
-            for(let j=0;j<12;j++){
-                const a=j*2.4,r=9+(1-impact/.26)*25
-                stroke(cos(a)*r,sin(a)*r,cos(a)*(r+6),sin(a)*(r+6),1,j%2?yellow:white)
+            const phase=stride*d
+            const strideLift=max(0,-phase)*10*running
+            const lead=d===armSide?1:0
+            const bend=grip*(lead?2+reach*10:10-reach*8)+fly*(d<0?3:7)+spread*3
+            const attackLeg=d===sign?kick:0
+            const knee=point(d*(4+running*phase*2+land*4+bend*.72+attackLeg*5),10-bend*.77-tuck*.5-attackLeg*6)
+            const ankle=point(d*(4+2*running*phase+land*3+fly*(6-air*2)+grip*(lead?5:1)+attackLeg*9),19-tuck-strideLift-bend*.97+grip*air*2-attackLeg*17)
+            const aimArm=d===sign?punch+sling:0
+            const up=lead*(web?grip:wall?.86:0)
+            const shoulder=point(d*5,-6)
+            const elbow=point(d*(8+fly*3+grip*2+aimArm*3),1+running*phase*5-up*16-aimArm*8+wind*3)
+            const palm=point(d*(8+fly*(8+3*spread)+grip*4-running*phase*2+aimArm*11),3+fly*(air*6-5*spread)-running*6+running*phase*7+grip*5-aimArm*15+kick*3)
+            if(d!==armSide&&web){
+                palm[0]+=round(d*5*air)
+                palm[1]+=round(9*air)
             }
+            if(up){
+                const targetAngle=web?angle:armSide*.28
+                palm[0]=round(palm[0]*(1-up)+(armSide*5+sin(targetAngle)*17)*up)
+                palm[1]=round(palm[1]*(1-up)+(-7-cos(targetAngle)*21)*up)
+                elbow[0]=round((palm[0]+shoulder[0])*.5+3*d)
+                elbow[1]=round((palm[1]+shoulder[1])*.5)
+            }
+            pose.push({d,knee,ankle,shoulder,elbow,palm})
         }
+        if(web){
+            const wrist=pose[armSide>0?1:0].palm
+            const x=cx+s*wrist[0],y=cy+s*wrist[1]
+            const scale=F/max(.6,hand.d)
+            const X=hand.d>.6?hand.x:mid+lateral*scale,Y=horizon+(camY-web.y)*scale
+            const slack=clamp(web.len-hypot(lateral,vertical,ahead),0,26)
+            let u=x,v=y
+            for(let j=1;j<=12;j++){
+                const t=j/12,b=x+(X-x)*t,h=y+(Y-y)*t+4*t*(1-t)*slack
+                stroke(u,v,b,h,1,white)
+                u=b;v=h
+                if(u<0||u>=W||v<0||v>=H)break
+            }
+            if(hand.d>1){rect(X-3,Y-3,7,7,ink);rect(X-2,Y-2,5,5,mint)}
+        }
+        if(ground){
+            const r=round(11*s)
+            rect(cx-r,a.y-1,r*2,3,'#0a09257a')
+            rect(cx-r+4,a.y-2,r*2-8,5,'#0a092574')
+        }
+        ctx.save();ctx.translate(cx,cy);ctx.scale(s,s)
+        if(inv&&floor(age*12)%2)ctx.globalAlpha=.56
+        function limb(start,end,n,col){
+            stroke(...start,...end,n+2,ink);stroke(...start,...end,n,col)
+        }
+        function arm(q){
+            const {d,shoulder,elbow,palm}=q
+            limb(shoulder,elbow,5,'#0e9896');limb(elbow,palm,4,'#12626d')
+            stroke(shoulder[0]+d,shoulder[1]-2,elbow[0]+d*2,elbow[1]-1,1,mint)
+            rect(palm[0]-2,palm[1]-2,5,5,ink)
+            rect(palm[0]-1,palm[1]-2,3,2,red)
+        }
+        for(const q of pose){
+            limb(point(q.d*3,3),q.knee,5,'#273053')
+            limb(q.knee,q.ankle,3,'#111635')
+            const [x,y]=q.ankle
+            rect(x-3,y-1,6,4,ink);rect(x-2,y-1,5,3,red)
+            rect(x-2,y+2,5,1,white);rect(x+q.d,y,1,1,white)
+        }
+        const front=move&&hit?sign===1?1:0:armSide===1?0:1
+        arm(pose[1-front])
+        function cloth(rows,x,y){
+            rows.forEach((row,j)=>{
+                for(let i=0;i<row.length;i++){
+                    const col=suit[row[i]]
+                    if(col)rect(...point(x+i,y+j),1,1,col)
+                }
+            })
+        }
+        cloth(coat,-7,-8)
+        arm(pose[front])
+        const head=point(0,-13+round(land*2+wind))
+        ctx.save();ctx.translate(...head)
+        if(lean<-.08||web&&side<0)ctx.scale(-1,1)
+        sprite(facing< -2?mask:hood,-6,-5,suit)
+        ctx.restore()
         ctx.restore()
     }
     function visible(q){
@@ -2008,19 +2162,37 @@ function swingGame(canvas,best){
     function actors(){
         const target=closest(76)
         for(const e of crooks){
-            if(defeated.has(e.id))continue
-            const a=view(e.x,e.y+1.3,e.z)
+            if(defeated.has(e.id)&&!(e.down>age))continue
+            const fall=e.down>age?1-(e.down-age)/.42:0
+            const recoil=max(0,(e.recoil||0)-age)*4
+            const a=view(e.x,e.y+1.3+sin(fall*Math.PI)-fall,e.z)
             if(a.d>118||!visible(a))continue
             const k=clamp(F/a.d*.18,.6,5),u=a.x,v=a.y
-            ctx.save();ctx.translate(round(u),round(v));ctx.scale(k,k)
+            ctx.save();ctx.translate(round(u+fall*24),round(v+sin(age*5)*k*.35));ctx.scale(k,k)
+            ctx.rotate(fall*1.65+recoil*.42-(e.windup||0)*1.15)
+            if(fall)ctx.globalAlpha=1-fall
             sprite(['...kkkkk...','..kkkkkkk..','..rrrrrrr..','..kyykyyk..','...kkkkk...','.kkrrrrrkk.','kkkrrrrrkkk','kkkrrrrrkkk','kkkrrrrrkkk','yykkkkkkkyy','..kkk.kkk..','..kkk.kkk..','..kkk.kkk..','.kkkk.kkkk.'],-5,-7,{k:ink,r:'#b63849',y:yellow})
+            if(e.windup){
+                const d=u<mid?1:-1
+                stroke(d*4,-1,d*(5+min(6,e.windup*25)),-3,3,ink)
+                rect(d*(5+min(6,e.windup*25))-1,-4,3,3,red)
+            }
             if(e.stun>age)for(let i=0;i<3;i++)stroke(-5,i*2-4,5,3-i*2,1,white)
             ctx.restore()
+            if(impact>0&&e.recoil>age){
+                const t=1-impact/.24
+                for(let j=0;j<10;j++){
+                    const r=10+t*19
+                    stroke(u+cos(j*2.4)*r,v+sin(j*2.4)*r,u+cos(j*2.4)*(r+6),v+sin(j*2.4)*(r+6),1,j%2?yellow:white)
+                }
+            }
+            if(fall)continue
             const range=hypot(e.x-p.x,e.y-p.y,e.z-p.z)
-            const msg=e===target?(range<=16?'Z / X':range<=52?'X / C':'C WEB'):e.stun>age?'STUN':'!'
+            const msg=e.windup?'DODGE':e===target?(range<=16?'Z / X':range<=52?'X / C':'C WEB'):e.stun>age?'STUN':'!'
             if(e===cast&&hit>.08){
                 const hand=view(p.x,p.y+1.7,p.z)
-                for(let j=-1;j<=1;j++)stroke(hand.x-11,hand.y,u+j*4,v+j*3,1,white)
+                const t=clamp((move.duration-hit)/move.contact,0,1)
+                for(let j=-1;j<=1;j++)stroke(hand.x+handed*16,hand.y,hand.x+(u-hand.x)*t+j*4,hand.y+(v-hand.y)*t+j*3,1,white)
             }
             rect(u-msg.length*3-2,v-k*8-15,msg.length*6+4,11,ink)
             text(msg,u,v-k*8-13,e===target?mint:yellow,1,.5)
@@ -2029,7 +2201,7 @@ function swingGame(canvas,best){
             const v=view(s.x,s.y,s.z)
             if(visible(v))rect(v.x,v.y,3,3,s.col)
         }
-        if(!web&&aim&&mode==='run'){
+        if(!held&&aim&&mode==='run'){
             const q=view(aim.x,aim.y,aim.z)
             if(q.d>0&&q.x>0&&q.x<W){
                 const y=clamp(q.y,32,H-54)
@@ -2052,6 +2224,10 @@ function swingGame(canvas,best){
         }
         for(const e of crooks)if(!defeated.has(e.id))rect(cx+(e.x-p.x)*scale-1,cy-(e.z-p.z)*scale-1,3,3,red)
         stroke(cx,cy,cx+sn*9,cy-cs*9,2,mint)
+        if(web){
+            const x=cx+(web.x-p.x)*scale,y=cy-(web.z-p.z)*scale
+            stroke(cx,cy,x,y,1,white);rect(x-2,y-2,5,5,mint)
+        }
         rect(cx-2,cy-2,5,5,white);ctx.restore()
         text('N',cx-2,cy-r-9,white)
     }
@@ -2063,7 +2239,7 @@ function swingGame(canvas,best){
         text(floor(distance)+' M  /  '+foes+' KO',mid,8,white,1,.5)
         text('PTS '+points(),W-8,8,yellow,1,1)
         rect(0,H-26,W,26,ink)
-        const hints=compact?['SWING','Z HIT','X KICK','C WEB']:['SPACE SWING','Z STRIKE','X DIVE KICK','C WEB STUN']
+        const hints=compact?[held?'RELEASE':'SWING','Z HIT','X KICK','C WEB']:[held?'LET GO':'SPACE SWING','Z STRIKE','X DIVE KICK','C WEB STUN']
         buttons=hints.map((s,i)=>{
             const x=round(i*W/4),w=round((i+1)*W/4)-x
             const col=[mint,white,yellow,'#ff7790'][i]
@@ -2077,12 +2253,17 @@ function swingGame(canvas,best){
             const speed=round(hypot(p.vx,p.vz,p.vy)*3.6)
             rect(7,30,76,26,'#100f26e6')
             text(speed+' KM/H',12,34,white)
-            text(wall?'WALL RUN':ground?'RUN':web?'SWING':'FREE FALL',12,45,mint)
+            text(move?({z:'STRIKE',x:'DIVE KICK',c:'WEB STUN'})[move.type]:web?(web.taut?'WEB TAUT':'WEB SLACK'):wall?'WALL RUN':ground?'ON FOOT':p.vy>0?'RISING':'FREE FALL',12,45,mint)
+            if(web){
+                const rise=p.vy>4&&web.taut&&(p.vx*sn+p.vz*cs)>0
+                rect(7,56,76,12,ink)
+                text(rise?'LAUNCH NOW':round(web.len)+' M LOCK',12,57,rise?yellow:white)
+            }
             if(ttl>0){
                 rect(mid-55,30,110,15,ink);text(notice,mid,34,yellow,1,.5)
             }
             if(age<7){
-                const msg=compact?'DRAG TO STEER / HOLD SWING':'ARROWS STEER AND MOVE  /  HOLD SPACE TO SWING'
+                const msg=web?(web.duration>2?'RELEASE THEN PRESS FOR A NEW WEB':'HOLD TO SWING / RELEASE TO LET GO'):held?'RELEASE AND TRY AGAIN':compact?'DRAG TO STEER / TAP TO ATTACH':'ARROWS STEER AND MOVE  /  HOLD SPACE TO SWING'
                 rect(mid-msg.length*3-5,H-47,msg.length*6+10,14,ink)
                 text(msg,mid,H-44,white,1,.5)
             }
@@ -2094,7 +2275,7 @@ function swingGame(canvas,best){
         const title=mode==='ready'?'NIGHT SHIFT':mode==='over'?'RUN OVER':'PAUSED'
         text(title,a+11,y+25,red,2);text(title,a+10,y+23,white,2)
         text('ARROWS OR WASD  /  MOVE AND TURN',a+10,y+46)
-        text('HOLD SPACE  /  RELEASE TO GLIDE',a+10,y+58)
+        text('SPACE / RELEASE THEN PRESS AGAIN',a+10,y+58)
         text('J JUMP   P PAUSE   ESC BACK',a+10,y+70)
         rect(a+9,y+84,201,16,yellow)
         text(mode==='over'?'ENTER OR TAP TO RETRY':mode==='paused'?'P OR TAP TO RESUME':'SPACE OR TAP TO START',a+109,y+89,ink,1,.5)
@@ -2109,20 +2290,30 @@ function swingGame(canvas,best){
         }
     }
     function draw(now){
-        let dt=clamp((now-last)/1000,0,.08)
+        const dt=clamp((now-last)/1000,0,.1)
         last=now
         if(mode==='run'){
-            while(dt>0&&mode==='run'){
-                const part=min(dt,1/100);step(part);dt-=part
+            accumulator+=dt
+            while(accumulator>=1/120&&mode==='run'){
+                step(1/120)
+                accumulator-=1/120
             }
-            if(!web)aim=choose()
+            if(!held)aim=choose()
         }
-        world();boostLines();actors();ui()
+        if(mode==='run'||drawnMode!==mode){
+            world();boostLines();actors();ui()
+            drawnMode=mode
+        }
         frame=requestAnimationFrame(draw)
     }
     function pause(){
         if(mode==='run')mode='paused'
-        keys.clear();held=false;turn=0;fingers.clear()
+        keys.clear();turn=0
+        if(fingers.size){fingers.clear();release()}
+    }
+    function blur(){
+        pause()
+        release()
     }
     function press(k){
         if(k==='p'){
@@ -2133,16 +2324,19 @@ function swingGame(canvas,best){
         if(mode==='paused'){mode='run';return}
         if(mode!=='run'){
             reset();mode='run'
-            if(k==='enter'){attach();return}
+            if(k==='enter')return
         }
         keys.add(k)
-        if(k===' '){held=true;if(!web)attach()}
-        if(k==='j'&&(ground||wall)){p.vy=21;ground=false}
+        if(k===' ')attach()
+        if(k==='j'&&(ground||wall)){
+            if(wall&&wallNormal){p.vx+=wallNormal.x*14;p.vz+=wallNormal.z*14}
+            p.vy=16;ground=wall=false;launch=.36
+        }
         if('zxc'.includes(k))fight(k)
     }
     function up(k){
         keys.delete(k)
-        if(k===' '){held=false;release(true)}
+        if(k===' ')release()
     }
     const map={arrowleft:'a',arrowright:'d',arrowup:'w',arrowdown:'s'}
     function key(e){
@@ -2161,6 +2355,7 @@ function swingGame(canvas,best){
         const [x,y]=pointer(e)
         if(mode==='run'&&x>W-85&&y<108){pause();return}
         const k=y>=H-26?buttons.find(b=>x>=b.x&&x<b.x+b.w)?.key||' ':' '
+        if(k===' '&&held){if(mode==='paused')mode='run';return}
         fingers.set(e.pointerId,{x,k})
         press(k)
     }
@@ -2174,16 +2369,16 @@ function swingGame(canvas,best){
         fingers.delete(e.pointerId)
     }
     window.addEventListener('keyup',keyup)
-    window.addEventListener('blur',pause)
-    document.addEventListener('visibilitychange',pause)
+    window.addEventListener('blur',blur)
+    document.addEventListener('visibilitychange',blur)
     reset()
     frame=requestAnimationFrame(draw)
     return {key,stop(){
         cancelAnimationFrame(frame)
         observer.disconnect()
         window.removeEventListener('keyup',keyup)
-        window.removeEventListener('blur',pause)
-        document.removeEventListener('visibilitychange',pause)
+        window.removeEventListener('blur',blur)
+        document.removeEventListener('visibilitychange',blur)
         canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=null
         return max(best,points())
     }}
@@ -2200,7 +2395,7 @@ function installShell(){
     city.id='city'
     city.hidden=true
     city.tabIndex=0
-    city.setAttribute('aria-label','New York web swing. Arrows to move and steer. Hold Space to swing. Z to strike, X to dive kick, C to web stun. P to pause, Escape to return.')
+    city.setAttribute('aria-label','New York web swing. Arrows to move and steer. Hold Space for one anchor. Release and press again for another. Z to strike, X to dive kick, C to web stun. P to pause, Escape to return.')
     shell.append(city)
     let cityBest=0
     const history=[],palette={red:355,amber:40,green:144,cyan:186,purple:272}
