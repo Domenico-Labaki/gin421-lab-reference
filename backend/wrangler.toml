@@ -1,0 +1,28 @@
+name = "gin421-arcade-api"
+main = "src/worker.js"
+compatibility_date = "2026-03-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[vars]
+ORIGIN = "https://domenico-labaki.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gin421-arcade-db"
+database_id = "9cb724f4-1c48-40f2-9189-2c3ebb1901d6"
+migrations_dir = "migrations"
+
+[[ratelimits]]
+name = "AUTH_LIMIT"
+namespace_id = "4217091"
+simple = {limit = 20, period = 60}
+[[ratelimits]]
+name = "GAME_LIMIT"
+namespace_id = "4217092"
+simple = {limit = 45, period = 60}
+[[ratelimits]]
+name = "IP_LIMIT"
+namespace_id = "4217093"
+simple = {limit = 300, period = 60}

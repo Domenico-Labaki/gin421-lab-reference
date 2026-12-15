@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GIN421 Operating Systems Lab Guide</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/vhK+z1F9kfgqipYI9G+6BU9itDU9HouqWQBS4gaDxM=' 'sha256-VS5q4kokIol6HzoJbuygxl45aoSw0E3PBgJvSyESoaw='; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src https://gin421-arcade-api.domenicolabaki.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GIN421 Operating Systems Lab Guide</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--bg:#f0f4fa;--paper:#fff;--ink:#122640;--muted:#566b84;--line:#dce4ee;--blue:#075cac;--given:#f5f7fb;--added:#def5f0;--green:#08745f;--kw:#8441aa;--str:#a04021;--glass:#ffffffbc;--shadow:0 5px 22px #15396609,0 1px 3px #15396609}
@@ -315,6 +315,18 @@ html:has(#shell[open]){overflow:hidden}
 #shell #city{display:block;flex:1;margin:0;width:100%;min-height:0;aspect-ratio:auto;image-rendering:pixelated}
 #shell #city[hidden]{display:none}
 @media(prefers-reduced-motion:no-preference){#shell.cityMode{animation:cityOpen .32s ease-out}@keyframes cityOpen{from{clip-path:inset(20% 22% round 14px)}to{clip-path:inset(0 round 0)}}}
+
+#shell .arcHead{font-weight:700;color:var(--blue);letter-spacing:.06em;margin-top:10px}
+#shell .access,#shell .board{border:1px solid var(--line);background:#160f14;padding:15px 17px;margin:10px 0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;font-size:clamp(11px,2.6vw,14px)}
+#shell .access strong,#shell .access small,#shell .access span{display:block}
+#shell .access span{color:#8bffcf;margin:12px 0;user-select:all}
+#shell .access small{color:var(--muted);font-size:12px}
+#shell .entry input{font:inherit;color:inherit;flex:1;width:100%;outline:none}
+#shell .board .arcHead{margin:6px 0}
+#shell .rank1{color:#ffd56b}
+#shell .rank2{color:#cbdaf0}
+#shell .rank3{color:#ef9b62}
+#shell .mine{background:#ffffff12}
 </style><script>const haltKey='gin421.den.halted'
 try{if(localStorage.getItem(haltKey)==='1')document.documentElement.classList.add('halted')}catch{}
 window.addEventListener('storage',e=>{
@@ -1409,9 +1421,457 @@ function denAmbience(ctx){
     }
 }
 
+/* [@simplewebauthn/browser@13.3.0] */
+!function(e,t){"object"==typeof exports&&"undefined"!=typeof module?t(exports):"function"==typeof define&&define.amd?define(["exports"],t):t((e="undefined"!=typeof globalThis?globalThis:e||self).SimpleWebAuthnBrowser={})}(this,(function(e){"use strict";function t(e){const t=new Uint8Array(e);let r="";for(const e of t)r+=String.fromCharCode(e);return btoa(r).replace(/\+/g,"-").replace(/\//g,"_").replace(/=/g,"")}function r(e){const t=e.replace(/-/g,"+").replace(/_/g,"/"),r=(4-t.length%4)%4,n=t.padEnd(t.length+r,"="),o=atob(n),i=new ArrayBuffer(o.length),a=new Uint8Array(i);for(let e=0;e<o.length;e++)a[e]=o.charCodeAt(e);return i}function n(){return o.stubThis(void 0!==globalThis?.PublicKeyCredential&&"function"==typeof globalThis.PublicKeyCredential)}const o={stubThis:e=>e};function i(e){const{id:t}=e;return{...e,id:r(t),transports:e.transports}}function a(e){return"localhost"===e||/^((xn--[a-z0-9-]+|[a-z0-9]+(-[a-z0-9]+)*)\.)+([a-z]{2,}|xn--[a-z0-9-]+)$/i.test(e)}class s extends Error{constructor({message:e,code:t,cause:r,name:n}){super(e,{cause:r}),Object.defineProperty(this,"code",{enumerable:!0,configurable:!0,writable:!0,value:void 0}),this.name=n??r.name,this.code=t}}const l=new class{constructor(){Object.defineProperty(this,"controller",{enumerable:!0,configurable:!0,writable:!0,value:void 0})}createNewAbortSignal(){if(this.controller){const e=new Error("Cancelling existing WebAuthn API call for new one");e.name="AbortError",this.controller.abort(e)}const e=new AbortController;return this.controller=e,e.signal}cancelCeremony(){if(this.controller){const e=new Error("Manually cancelling existing WebAuthn API call");e.name="AbortError",this.controller.abort(e),this.controller=void 0}}},c=["cross-platform","platform"];function u(e){if(e&&!(c.indexOf(e)<0))return e}function d(e,t){console.warn(`The browser extension that intercepted this WebAuthn API call incorrectly implemented ${e}. You should report this error to them.\n`,t)}function h(){if(!n())return p.stubThis(new Promise((e=>e(!1))));const e=globalThis.PublicKeyCredential;return void 0===e?.isConditionalMediationAvailable?p.stubThis(new Promise((e=>e(!1)))):p.stubThis(e.isConditionalMediationAvailable())}const p={stubThis:e=>e};e.WebAuthnAbortService=l,e.WebAuthnError=s,e._browserSupportsWebAuthnAutofillInternals=p,e._browserSupportsWebAuthnInternals=o,e.base64URLStringToBuffer=r,e.browserSupportsWebAuthn=n,e.browserSupportsWebAuthnAutofill=h,e.bufferToBase64URLString=t,e.platformAuthenticatorIsAvailable=function(){return n()?PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable():new Promise((e=>e(!1)))},e.startAuthentication=async function(e){!e.optionsJSON&&e.challenge&&(console.warn("startAuthentication() was not called correctly. It will try to continue with the provided options, but this call should be refactored to use the expected call structure instead. See https://simplewebauthn.dev/docs/packages/browser#typeerror-cannot-read-properties-of-undefined-reading-challenge for more information."),e={optionsJSON:e});const{optionsJSON:o,useBrowserAutofill:c=!1,verifyBrowserAutofillInput:d=!0}=e;if(!n())throw new Error("WebAuthn is not supported in this browser");let p;0!==o.allowCredentials?.length&&(p=o.allowCredentials?.map(i));const f={...o,challenge:r(o.challenge),allowCredentials:p},b={};if(c){if(!await h())throw Error("Browser does not support WebAuthn autofill");if(document.querySelectorAll("input[autocomplete$='webauthn']").length<1&&d)throw Error('No <input> with "webauthn" as the only or last value in its `autocomplete` attribute was detected');b.mediation="conditional",f.allowCredentials=[]}let R;b.publicKey=f,b.signal=l.createNewAbortSignal();try{R=await navigator.credentials.get(b)}catch(e){throw function({error:e,options:t}){const{publicKey:r}=t;if(!r)throw Error("options was missing required publicKey property");if("AbortError"===e.name){if(t.signal instanceof AbortSignal)return new s({message:"Authentication ceremony was sent an abort signal",code:"ERROR_CEREMONY_ABORTED",cause:e})}else{if("NotAllowedError"===e.name)return new s({message:e.message,code:"ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY",cause:e});if("SecurityError"===e.name){const t=globalThis.location.hostname;if(!a(t))return new s({message:`${globalThis.location.hostname} is an invalid domain`,code:"ERROR_INVALID_DOMAIN",cause:e});if(r.rpId!==t)return new s({message:`The RP ID "${r.rpId}" is invalid for this domain`,code:"ERROR_INVALID_RP_ID",cause:e})}else if("UnknownError"===e.name)return new s({message:"The authenticator was unable to process the specified options, or could not create a new assertion signature",code:"ERROR_AUTHENTICATOR_GENERAL_ERROR",cause:e})}return e}({error:e,options:b})}if(!R)throw new Error("Authentication was not completed");const{id:g,rawId:w,response:A,type:E}=R;let m;return A.userHandle&&(m=t(A.userHandle)),{id:g,rawId:t(w),response:{authenticatorData:t(A.authenticatorData),clientDataJSON:t(A.clientDataJSON),signature:t(A.signature),userHandle:m},type:E,clientExtensionResults:R.getClientExtensionResults(),authenticatorAttachment:u(R.authenticatorAttachment)}},e.startRegistration=async function(e){!e.optionsJSON&&e.challenge&&(console.warn("startRegistration() was not called correctly. It will try to continue with the provided options, but this call should be refactored to use the expected call structure instead. See https://simplewebauthn.dev/docs/packages/browser#typeerror-cannot-read-properties-of-undefined-reading-challenge for more information."),e={optionsJSON:e});const{optionsJSON:o,useAutoRegister:c=!1}=e;if(!n())throw new Error("WebAuthn is not supported in this browser");const h={...o,challenge:r(o.challenge),user:{...o.user,id:r(o.user.id)},excludeCredentials:o.excludeCredentials?.map(i)},p={};let f;c&&(p.mediation="conditional"),p.publicKey=h,p.signal=l.createNewAbortSignal();try{f=await navigator.credentials.create(p)}catch(e){throw function({error:e,options:t}){const{publicKey:r}=t;if(!r)throw Error("options was missing required publicKey property");if("AbortError"===e.name){if(t.signal instanceof AbortSignal)return new s({message:"Registration ceremony was sent an abort signal",code:"ERROR_CEREMONY_ABORTED",cause:e})}else if("ConstraintError"===e.name){if(!0===r.authenticatorSelection?.requireResidentKey)return new s({message:"Discoverable credentials were required but no available authenticator supported it",code:"ERROR_AUTHENTICATOR_MISSING_DISCOVERABLE_CREDENTIAL_SUPPORT",cause:e});if("conditional"===t.mediation&&"required"===r.authenticatorSelection?.userVerification)return new s({message:"User verification was required during automatic registration but it could not be performed",code:"ERROR_AUTO_REGISTER_USER_VERIFICATION_FAILURE",cause:e});if("required"===r.authenticatorSelection?.userVerification)return new s({message:"User verification was required but no available authenticator supported it",code:"ERROR_AUTHENTICATOR_MISSING_USER_VERIFICATION_SUPPORT",cause:e})}else{if("InvalidStateError"===e.name)return new s({message:"The authenticator was previously registered",code:"ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED",cause:e});if("NotAllowedError"===e.name)return new s({message:e.message,code:"ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY",cause:e});if("NotSupportedError"===e.name)return 0===r.pubKeyCredParams.filter((e=>"public-key"===e.type)).length?new s({message:'No entry in pubKeyCredParams was of type "public-key"',code:"ERROR_MALFORMED_PUBKEYCREDPARAMS",cause:e}):new s({message:"No available authenticator supported any of the specified pubKeyCredParams algorithms",code:"ERROR_AUTHENTICATOR_NO_SUPPORTED_PUBKEYCREDPARAMS_ALG",cause:e});if("SecurityError"===e.name){const t=globalThis.location.hostname;if(!a(t))return new s({message:`${globalThis.location.hostname} is an invalid domain`,code:"ERROR_INVALID_DOMAIN",cause:e});if(r.rp.id!==t)return new s({message:`The RP ID "${r.rp.id}" is invalid for this domain`,code:"ERROR_INVALID_RP_ID",cause:e})}else if("TypeError"===e.name){if(r.user.id.byteLength<1||r.user.id.byteLength>64)return new s({message:"User ID was not between 1 and 64 characters",code:"ERROR_INVALID_USER_ID_LENGTH",cause:e})}else if("UnknownError"===e.name)return new s({message:"The authenticator was unable to process the specified options, or could not create a new credential",code:"ERROR_AUTHENTICATOR_GENERAL_ERROR",cause:e})}return e}({error:e,options:p})}if(!f)throw new Error("Registration was not completed");const{id:b,rawId:R,response:g,type:w}=f;let A,E,m,y;if("function"==typeof g.getTransports&&(A=g.getTransports()),"function"==typeof g.getPublicKeyAlgorithm)try{E=g.getPublicKeyAlgorithm()}catch(e){d("getPublicKeyAlgorithm()",e)}if("function"==typeof g.getPublicKey)try{const e=g.getPublicKey();null!==e&&(m=t(e))}catch(e){d("getPublicKey()",e)}if("function"==typeof g.getAuthenticatorData)try{y=t(g.getAuthenticatorData())}catch(e){d("getAuthenticatorData()",e)}return{id:b,rawId:t(R),response:{attestationObject:t(g.attestationObject),clientDataJSON:t(g.clientDataJSON),transports:A,publicKeyAlgorithm:E,publicKey:m,authenticatorData:y},type:w,clientExtensionResults:f.getClientExtensionResults(),authenticatorAttachment:u(f.authenticatorAttachment)}}}));
+
+var FizzCore = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // shared/fizz-simulation.js
+  var fizz_simulation_exports = {};
+  __export(fizz_simulation_exports, {
+    FIZZ_TICKS: () => FIZZ_TICKS,
+    bottleWidth: () => bottleWidth,
+    fizzShake: () => fizzShake,
+    fizzTick: () => fizzTick,
+    ginger: () => ginger,
+    newFizz: () => newFizz
+  });
+  var FIZZ_TICKS = 600;
+  var clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  var ginger = [
+    ".......yy.......",
+    "......ywwy......",
+    ".....ywgggy.....",
+    ".....yggggy.....",
+    "....ygggrggy....",
+    "...ywgggrrggy...",
+    "...ygggrrrggy...",
+    "..ywgrgrrrrggy..",
+    "..yggrrrwyrrgy..",
+    ".yggrrrywwrrggy.",
+    ".yggrrywwwyrrgy.",
+    "yggggryyyyrrgggy",
+    "ygggggrrrrgggggy",
+    ".yooooooooooooy.",
+    "..rrrrrrrrrrrr.."
+  ];
+  var gingerWidths = ginger.map((row) => 8 - row.search(/[^.]/));
+  function bottleWidth(j) {
+    if (j < 0) return 8;
+    if (j < 4 || j === 6 || j === 7) return j < 4 ? 8 : 7;
+    return j < 11 ? 6 : j < 24 ? 6 + Math.floor((j - 10) * 0.75) : j < 44 ? 16 : j < 49 ? 14 : j < 55 ? 15 : 13;
+  }
+  function touches(m, bx) {
+    const top = Math.round(m.y) - 7 - 172;
+    if (top > 56 || top + 14 < -1) return false;
+    const distance = Math.abs(Math.round(m.x) - Math.round(bx));
+    for (let i = Math.max(0, -1 - top); i < ginger.length && top + i <= 56; i++) {
+      const half = gingerWidths[i];
+      if (distance < half + bottleWidth(top + i)) return true;
+    }
+    return false;
+  }
+  function fizzShake(time, lives) {
+    return lives === 2 ? Math.sin(time * 48) : lives === 1 ? 2.5 * Math.sin(time * 78) : 0;
+  }
+  function random(s) {
+    let n = s.seed;
+    n ^= n << 13;
+    n ^= n >>> 17;
+    n ^= n << 5;
+    s.seed = n >>> 0;
+    return s.seed / 4294967296;
+  }
+  function newFizz(seed) {
+    const s = { seed, tick: 0, lives: 3, score: 0, x: 160, goal: 160, mints: [], next: 0 };
+    s.nextGinger = 3 + random(s) * 2;
+    return s;
+  }
+  function fizzTick(s, input, events) {
+    const dt = 1 / 120, time = ++s.tick / 120, rnd = () => random(s);
+    let { x, goal, mints, next, nextGinger, lives, score } = s;
+    const dir = input === -1 ? -1 : input === -2 ? 1 : 0;
+    if (input >= 0) goal = input;
+    if (dir) goal = x + dir * 180 * dt;
+    const old = x;
+    x = clamp(x + clamp(goal - x, -240 * dt, 240 * dt), 19, 301);
+    const bx = x + fizzShake(time, lives);
+    if (time >= nextGinger) {
+      mints.push({ ginger: true, x: clamp(x + rnd() * 30 - 15, 10, 310), y: 14, vy: Math.min(265, 205 + time * 1.5), vx: 0 });
+      nextGinger = time + 6 + rnd() * 4;
+    }
+    if (time >= next) {
+      mints.push({ x: next === 0 || rnd() < 0.47 ? x : 12 + rnd() * 296, y: 13, vy: Math.min(175, 72 + time * 2), vx: 0, passed: false });
+      next = time + Math.max(0.37, 1 - time * 0.016);
+    }
+    for (const m of mints) {
+      if (m.bounced) m.vy += 345 * dt;
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      if (m.ginger) {
+        if (touches(m, bx)) {
+          m.done = true;
+          events?.push({ x: m.x, y: m.y });
+          lives--;
+          if (!lives) break;
+        } else if (m.y > 236) {
+          score++;
+          m.done = true;
+        }
+        continue;
+      }
+      if (m.bounced) continue;
+      const dx = m.x - bx, d = Math.abs(dx);
+      if (!m.passed && m.y >= 172) {
+        m.passed = true;
+        if (d <= 6) {
+          m.done = true;
+          lives--;
+          if (!lives) break;
+          continue;
+        }
+        score++;
+      }
+      const width = m.y < 176 ? 8 : clamp(6 + (m.y - 182) * 0.75, 6, 16);
+      if (m.y >= 167 && m.y < 227 && d < width + 5 && (d > 6 || m.passed)) {
+        const side = Math.sign(dx) || 1;
+        m.bounced = true;
+        if (!m.passed) score++;
+        m.x = bx + side * (width + 5);
+        m.vx = side * (75 + Math.abs(x - old) / dt * 0.42 + rnd() * 40);
+        m.vy = -m.vy * (m.y < 177 ? 0.82 : 0.5);
+      }
+    }
+    mints = mints.filter((m) => !m.done && m.y < 248 && m.x > -10 && m.x < 330);
+    Object.assign(s, { x, goal, mints, next, nextGinger, lives, score });
+  }
+  return __toCommonJS(fizz_simulation_exports);
+})();
+
+function installArcade({print,input,form,log,follow,play,back,shell}){
+    const endpoint='https://gin421-arcade-api.domenicolabaki.workers.dev'
+    const supported=Boolean(endpoint&&location.protocol!=='file:'&&window.PublicKeyCredential&&window.indexedDB&&window.isSecureContext)
+    let player=null,mode='',busy=false,secret='',epoch=0,db,activeKey,localBest=0
+    const prompt=form.querySelector('span'),normal=prompt.textContent
+    const muted='LOCAL MODE · RANKING UNAVAILABLE'
+    const password=document.createElement('input')
+    password.type='password'
+    password.autocomplete='off'
+    password.setAttribute('aria-label','Recovery key')
+    password.hidden=true
+    form.append(password)
+    const storage=async(key,value,remove=false)=>{
+        if(!db)db=await new Promise((resolve,reject)=>{
+            const r=indexedDB.open('gin421-arcade',1)
+            r.onupgradeneeded=()=>r.result.createObjectStore('data')
+            r.onsuccess=()=>resolve(r.result)
+            r.onerror=()=>reject(r.error)
+        })
+        return new Promise((resolve,reject)=>{
+            const tx=db.transaction('data','readwrite'),store=tx.objectStore('data')
+            const op=key===null?store.getAllKeys():remove?store.delete(key):value===undefined?store.get(key):store.put(value,key)
+            tx.oncomplete=()=>resolve(op.result)
+            tx.onabort=()=>reject(tx.error)
+        })
+    }
+    async function api(path,data,token){
+        const headers={}
+        if(token)headers.Authorization='Bearer '+token
+        if(data)headers['Content-Type']='application/json'
+        const response=await fetch(endpoint+'/v1/'+path,{method:data?'POST':'GET',headers,body:data?JSON.stringify(data):undefined,credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8500)})
+        if(!response.ok)throw Object.assign(new Error('Arcade unavailable'),{status:response.status})
+        return response.json()
+    }
+    function set(next=''){
+        mode=next
+        const masked=mode==='key'
+        input.hidden=masked
+        input.value=password.value=''
+        password.hidden=!masked
+        prompt.textContent=mode?'>':normal
+        if(shell.open)(masked?password:input).focus()
+        follow()
+    }
+    function wipe(){
+        secret=''
+        if(activeKey)activeKey.remove()
+        activeKey=null
+    }
+    function cancel(){
+        epoch++
+        busy=false
+        wipe()
+        set()
+        SimpleWebAuthnBrowser.WebAuthnAbortService?.cancelCeremony()
+    }
+    function menu(){
+        print('ARCADE  /  EXTRA FIZZ','arcHead')
+        print('[1] New player     [2] Recover player     [3] Local play')
+        set('menu')
+    }
+    function recovery(){
+        print('RECOVER PLAYER','arcHead')
+        print('[1] Device passkey     [2] Recovery key')
+        set('recover')
+    }
+    function showKey(key){
+        secret='KPX-'+key.toUpperCase().match(/.{4}/g).join('-')
+        activeKey=print('','access')
+        const label=document.createElement('strong'),code=document.createElement('span')
+        label.textContent='CLASSIFIED  /  BACKUP KEY'
+        code.textContent=secret
+        activeKey.append(label,code)
+        const line=document.createElement('small')
+        line.textContent='Save privately. Shown once.  [C] Copy   [Enter] Continue'
+        activeKey.append(line)
+        if(!reduced.matches){
+            const display=secret
+            code.dataset.decoding='true'
+            let n=4
+            const handle=setInterval(()=>{
+                if(!code.isConnected||n>=display.length){code.textContent=display;delete code.dataset.decoding;clearInterval(handle);return}
+                code.textContent=display.slice(0,n)+display.slice(n).replace(/[0-9A-F]/g,'•')
+                n+=3
+            },30)
+        }
+        set('reveal')
+    }
+    async function copy(){
+        if(!activeKey)return
+        try{await navigator.clipboard.writeText(secret);activeKey.querySelector('small').textContent='Copied. Store securely.  [Enter] Continue'}
+        catch{if(activeKey)activeKey.querySelector('small').textContent='Select the key and copy it manually.  [Enter] Continue'}
+    }
+    function summary(){
+        print('PLAYER  /  '+player.name,'arcHead')
+        print('PERSONAL BEST   '+player.best+'     WORLD RANK   '+(player.rank?'#'+player.rank:'—'))
+    }
+    function launch(){
+        set()
+        if(player)summary()
+        else print(muted)
+        play(false)
+    }
+    async function load(){
+        if(!supported)return null
+        const saved=await storage('user')
+        if(!saved)return null
+        try{
+            const profile=await api('profile',null,saved.token)
+            const current={...profile,token:saved.token}
+            restoreRuns(current).catch(()=>{})
+            return current
+        }catch(e){
+            if(e.status===401){await storage('user',null,true);return null}
+            throw e
+        }
+    }
+    async function authenticate(kind,fields,id){
+        const {options,id:challenge}=await api('auth/'+kind+'/start',fields)
+        if(epoch!==id)return
+        print(kind==='login'?'Unlock your saved passkey.':'Create a passkey in the device prompt.')
+        follow()
+        const response=await (kind==='login'?SimpleWebAuthnBrowser.startAuthentication:SimpleWebAuthnBrowser.startRegistration)({optionsJSON:options})
+        if(epoch!==id)return
+        const result=await api('auth/'+kind+'/finish',{response,id:challenge})
+        await storage('user',{name:result.name,token:result.token})
+        if(epoch!==id)return
+        player={name:result.name,token:result.token,best:0,rank:null}
+        if(result.key){
+            print('IDENTITY VERIFIED  /  '+player.name,'arcHead')
+            showKey(result.key)
+        }else{
+            player=await load()
+            if(epoch===id)launch()
+        }
+    }
+    async function run(task){
+        if(busy)return
+        busy=true
+        const id=epoch
+        try{await task(id)}
+        catch(e){
+            if(id!==epoch)return
+            if(e.status===409){print('Name already taken. Choose another.');set('name')}
+            else if(e.status===400&&mode==='name'){print('Invalid or reserved name. Try again.');set('name')}
+            else if(e.status===429){print('Too many requests. Try again in a minute.');set()}
+            else if(e.name==='NotAllowedError'||e.name==='AbortError'||e.name==='WebAuthnError'){print('Passkey cancelled or unavailable.');menu()}
+            else if(e.status===401){print('Could not verify identity.');recovery()}
+            else{print(muted+'. Type game to try again or enter 3 for local play.');set('offline')}
+        }finally{if(id===epoch){busy=false;follow()}}
+    }
+    function submitPrompt(){
+        if(busy)return
+        const raw=(mode==='key'?password:input).value.trim()
+        input.value=password.value=''
+        if(mode==='offline'){set();if(raw==='3'){player=null;launch()}else if(raw==='game')begin();return}
+        if(mode==='reveal'){
+            if(raw.toLowerCase()==='c')return copy()
+            wipe()
+            return run(async id=>{
+                player=await load()
+                if(epoch===id)launch()
+            })
+        }
+        if(mode==='menu'){
+            if(raw==='1'){print('Choose a public nickname · 3–16 letters, digits, _ or -');return set('name')}
+            if(raw==='2')return recovery()
+            if(raw==='3'){player=null;return launch()}
+            return menu()
+        }
+        if(mode==='recover'){
+            if(raw==='1')return run(id=>authenticate('login',{},id))
+            if(raw==='2'){print('Enter recovery key. A new passkey will replace previous access.');return set('key')}
+            return recovery()
+        }
+        if(mode==='key')return run(id=>authenticate('recover',{key:raw.toLowerCase().replace(/^kpx-/,'').replace(/[- ]/g,'')},id))
+        if(mode==='name'){
+            if(!/^[A-Za-z0-9_-]{3,16}$/.test(raw)){print('Use 3–16 letters, digits, _ or -.');return follow()}
+            return run(id=>authenticate('register',{name:raw},id))
+        }
+    }
+    function begin(){
+        return run(async id=>{
+            localBest=await storage('localBest').catch(()=>0)||0
+            if(!supported){player=null;return launch()}
+            try{
+                player=await load()
+                if(!player)await api('leaderboard')
+            }catch{player=null;if(epoch===id)launch();return}
+            if(epoch!==id)return
+            if(player)launch()
+            else menu()
+        })
+    }
+    function leaderboard(){
+        return run(async id=>{
+            if(!endpoint){print(muted);return}
+            const list=await api('leaderboard')
+            player=await load()
+            if(epoch!==id)return
+            const box=print('','board')
+            function row(value,style=''){
+                const el=document.createElement('div')
+                el.textContent=value
+                el.className=style
+                box.append(el)
+            }
+            row('EXTRA FIZZ  /  WORLD TOP 10','arcHead')
+            if(!list.length)row('No verified runs yet.')
+            for(const r of list)row(String(r.rank).padStart(2,'0')+'  '+r.name.padEnd(16)+' '+String(r.best).padStart(6)+(player?.name===r.name?' ◀':''),'rank'+r.rank+(player?.name===r.name?' mine':''))
+            if(player)row('YOU  '+(player.rank?'#'+player.rank:'—')+'  /  '+player.best,'arcHead')
+        })
+    }
+    const commands=[
+        ['game','Play Extra Fizz, Extra Smint.',begin],
+        ['leaderboard','Show the global top ten.',leaderboard],
+        ['profile','Show your best and rank.',()=>run(async id=>{player=await load();if(id===epoch)player?summary():print('No player signed in.')})],
+        ['recover','Restore a player.',()=>supported?recovery():print(muted)],
+        ['logout','Sign out on this browser.',()=>run(async()=>{
+            const saved=await storage('user')
+            if(saved)await api('auth/logout',{},saved.token).catch(()=>print('Remote sign-out unavailable. Local login removed.'))
+            await storage('user',null,true)
+            player=null
+            print('Signed out.')
+        })]
+    ]
+    function status(){return player?'RANKED  /  '+player.name:'LOCAL MODE - RANKING UNAVAILABLE'}
+    async function start(){
+        if(player)try{
+            const ticket=await api('game/start',{},player.token)
+            return {...ticket,user:player,status:status(),chain:Promise.resolve()}
+        }catch{}
+        return {seed:crypto.getRandomValues(new Uint32Array(1))[0]||1,status:'LOCAL MODE - RANKING UNAVAILABLE'}
+    }
+    const sending=new Set()
+    async function restoreRuns(user){
+        for(const key of await storage(null)){
+            if(!key.startsWith('finish:')||sending.has(key))continue
+            const job=await storage(key)
+            if(!job)continue
+            if(Date.now()>job.expires){await storage(key,null,true);continue}
+            if(user.name!==job.name||sending.has(key))continue
+            sending.add(key)
+            try{
+                for(const part of job.parts){
+                    const reply=await api(part.path,part.body,user.token)
+                    if(reply.best>=user.best)Object.assign(user,reply)
+                }
+                await storage(key,null,true)
+            }catch(e){
+                if([400,409,410,422].includes(e.status))await storage(key,null,true)
+            }finally{sending.delete(key)}
+        }
+    }
+    function submit(round,inputs,s){
+        const final=s.lives===0,score=s.score
+        if(!round.id){
+            if(final){localBest=Math.max(localBest,score);storage('localBest',localBest).catch(()=>{})}
+            return
+        }
+        if(round.failed)return
+        if(final)round.status='VERIFYING SCORE...'
+        const body={id:round.id,tick:s.tick-inputs.length,inputs}
+        const path=final?'game/finish':'game/checkpoint'
+        const key='finish:'+round.id
+        round.parts??=[]
+        round.parts.push({path,body})
+        if(final){
+            sending.add(key)
+            storage(key,{name:round.user.name,expires:Date.now()+7200000,parts:round.parts}).catch(()=>{})
+        }
+        round.chain=round.chain.then(async()=>{
+            if(round.failed)return
+            for(let attempt=0;;attempt++){
+                try{
+                    const response=await api(path,body,round.user.token)
+                    round.parts.shift()
+                    if(!final)round.status='RANKED / '+round.user.name
+                    if(final){
+                        const record=response.best>round.user.best
+                        if(response.best>=round.user.best)Object.assign(round.user,response)
+                        round.status=(record?'VERIFIED - NEW BEST':'VERIFIED')+'  /  WORLD RANK '+response.rank
+                    }
+                    return
+                }catch(e){
+                    if([400,401,403,404,409,410,413,415,422].includes(e.status)||Date.now()-round.started>7200000){
+                        round.failed=true
+                        round.status='RUN NOT VERIFIED'
+                        return
+                    }
+                    round.status='OFFLINE - RETRYING'
+                    await new Promise(resolve=>setTimeout(resolve,Math.min(60000,1000*2**attempt)))
+                }
+            }
+        }).finally(()=>{
+            if(final){
+                sending.delete(key)
+                if(!round.failed)storage(key,null,true).catch(()=>{})
+            }
+        })
+    }
+    return {commands,submitPrompt,cancel,copy,active:()=>busy||mode,masked:()=>mode==='key',revealing:()=>mode==='reveal',start,submit,status,best:r=>r?.user?.best??localBest,board:()=>{back();leaderboard()}}
+}
+
 const arcadeLetters=(()=>{
     const glyphs={
-        '.':'00000000000606','+':'0004041f040400',':':'00060000000600',
+        '_':'0000000000001f','.':'00000000000606','+':'0004041f040400',':':'00060000000600',
         A:'0e11111f111111',B:'1e11111e11111e',C:'0f10101010100f',D:'1e11111111111e',E:'1f10101e10101f',F:'1f10101e101010',
         G:'0f10101711110f',H:'1111111f111111',I:'1f04040404041f',J:'0702020212120c',K:'11121418141211',L:'1010101010101f',
         M:'111b1515111111',N:'11191513111111',O:'0e11111111110e',P:'1e11111e101010',Q:'0e11111115120d',R:'1e11111e141211',
@@ -1429,27 +1889,40 @@ const arcadeLetters=(()=>{
     }
     return letters
 })()
-function fizzGame(canvas,best){
+function fizzGame(canvas,best,arcade){
+    const {newFizz,fizzTick,fizzShake,ginger,bottleWidth,FIZZ_TICKS}=FizzCore
     const c=canvas.getContext('2d'),keys=new Set()
     const rnd=Math.random,clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
     const white='#fff8e2',cyan='#6bfaff',red='#ff4465',ink='#080923',gold='#ffbc4d'
     const cola=['#692336','#a83c21','#dd6625','#ffab43','#ffe5a0']
     let state='ready',x=160,goal=160,mints=[],drops=[],pools=[],time=0,score=0,next=0,last=0,frame,lives=3,flash=0
-    let fires=[],nextGinger
-    function start(){
+    let fires=[],sim,run,inputs=[],drag=-3,acc=0,stopped=false,request=0
+    async function start(){
+        state='connecting'
+        const id=++request
+        const round=await arcade.start()
+        if(stopped||id!==request)return
+        run=round
+        inputs=[]
+        acc=0
+        sim=newFizz(run.seed)
+        best=arcade.best(run)
+
         state='playing'
         x=goal=160
         mints=[]
         drops=[]
         pools=[]
         fires=[]
-        nextGinger=3+rnd()*2
+
         lives=3
         time=score=next=flash=0
         last=performance.now()
     }
     function key(e){
         const k=e.key.toLowerCase()
+        if(k==='l'&&(state==='ready'||state==='over')){e.preventDefault();return arcade.board()}
+
         if(!['arrowleft','arrowright','a','d',' ','enter'].includes(k))return
         e.preventDefault()
         if(!e.repeat&&(state==='ready'||state==='over'))start()
@@ -1458,9 +1931,13 @@ function fizzGame(canvas,best){
     canvas.onkeyup=e=>keys.delete(e.key.toLowerCase())
     canvas.onblur=()=>keys.clear()
     function touch(e){
-        if(state==='ready'||state==='over')start()
         const r=canvas.getBoundingClientRect()
-        goal=(e.clientX-r.left)*320/r.width
+        if(state==='ready'||state==='over'){
+            const y=(e.clientY-r.top)*240/r.height
+            if(y>183&&y<211)return arcade.board()
+            start()
+        }
+        drag=clamp(Math.round((e.clientX-r.left)*320/r.width),0,320)
     }
     canvas.onpointerdown=e=>{canvas.focus();canvas.setPointerCapture(e.pointerId);touch(e)}
     canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))touch(e)}
@@ -1479,36 +1956,13 @@ function fizzGame(canvas,best){
     }
     const heart=['.rr.rr.','rwrrrrr','rrrrrrr','.rrrrr.','..rrr..','...r...']
     const mint=['.....cc.....','....cwwc....','...cwwwwc...','...cwwwwc...','..cwwbbbwc..','..cwbwwwwc..','.cwwwbbwwwc.','.cwwwwwbwwc.','cwwwbbbwwwwc','cwwwwwwwwwwc','.cccccccccc.']
-    const ginger=[
-        '.......yy.......','......ywwy......','.....ywgggy.....','.....yggggy.....',
-        '....ygggrggy....','...ywgggrrggy...','...ygggrrrggy...','..ywgrgrrrrggy..',
-        '..yggrrrwyrrgy..','.yggrrrywwrrggy.','.yggrrywwwyrrgy.','yggggryyyyrrgggy',
-        'ygggggrrrrgggggy','.yooooooooooooy.','..rrrrrrrrrrrr..'
-    ]
-    const gingerWidths=ginger.map(row=>8-row.search(/[^.]/))
     const spice={y:'#ffed70',g:'#ff8327',o:'#f34413',r:'#aa1024',w:'#fffde1'}
-    function bottleWidth(j){
-        if(j<0)return 8
-        if(j<4||j===6||j===7)return j<4?8:7
-        return j<11?6:j<24?6+Math.floor((j-10)*.75):j<44?16:j<49?14:j<55?15:13
-    }
-    function touches(m,bx){
-        const top=Math.round(m.y)-7-172
-        if(top>56||top+14< -1)return false
-        const distance=Math.abs(Math.round(m.x)-Math.round(bx))
-        for(let i=Math.max(0,-1-top);i<ginger.length&&top+i<=56;i++){
-            const half=gingerWidths[i]
-            if(distance<half+bottleWidth(top+i))return true
-        }
-        return false
-    }
     function ignite(m){
         fires.push({x:m.x,y:m.y,age:0})
         for(let i=0;i<38;i++){
             const angle=rnd()*Math.PI*2,speed=45+rnd()*135
             droplet(m.x,m.y,Math.cos(angle)*speed,Math.sin(angle)*speed-96,1+rnd()*3,[gold,'#ff5413',white][i%3],'ember')
         }
-        hit()
     }
     function puff(px,py,r,color){
         rect(px-r,py-r*.55,r*2,r*1.1,color)
@@ -1556,7 +2010,7 @@ function fizzGame(canvas,best){
     const logo=['...rrrrr...','..rrrrrrr..','.rrrrrrrrw.','rrrrrrrwwww','rrrrwwwwwww','wwwwwwwwbbb','wwwwwbbbbbb','wwbbbbbbbbb','.bbbbbbbbb.','..bbbbbbb..','...bbbbb...']
     const brand=['111.111.111.111.111','101.100.101.100..1.','111.111.111.111..1.','100.100.100...1..1.','100.111.100.111.111']
     function shake(){
-        return lives===2?Math.sin(time*48):lives===1?2.5*Math.sin(time*78):0
+        return fizzShake(time,lives)
     }
     function bottle(){
         const bx=Math.round(x+shake())
@@ -1597,13 +2051,12 @@ function fizzGame(canvas,best){
     }
     function hit(){
         flash=.3
-        lives--
         if(lives){
             for(let i=0;i<14;i++)droplet(x,172,rnd()*120-60,-60-rnd()*88,1+rnd()*2,i%2?gold:white,'foam')
             return
         }
         state='burst'
-        best=Math.max(score,best)
+        best=arcade.best(run)
         time=0
         next=0
         mints=[]
@@ -1645,56 +2098,20 @@ function fizzGame(canvas,best){
             return
         }
         const dir=Number(keys.has('arrowright')||keys.has('d'))-Number(keys.has('arrowleft')||keys.has('a'))
-        if(dir)goal=x+dir*180*dt
-        const old=x
-        x=clamp(x+clamp(goal-x,-240*dt,240*dt),19,301)
-        const bx=x+shake()
-        if(time>=nextGinger){
-            mints.push({ginger:true,x:clamp(x+rnd()*30-15,10,310),y:14,vy:Math.min(265,205+time*1.5),vx:0})
-            nextGinger=time+6+rnd()*4
+        const value=dir<0?-1:dir>0?-2:drag
+        drag=-3
+        inputs.push(value)
+        const events=[]
+        const previous=lives
+        fizzTick(sim,value,events)
+        ;({x,mints,lives,score}=sim)
+        time=sim.tick/120
+        for(const event of events)ignite(event)
+        if(!lives||inputs.length===FIZZ_TICKS){
+            arcade.submit(run,inputs,sim)
+            inputs=[]
         }
-        if(time>=next){
-            mints.push({x:next===0||rnd()<.47?x:12+rnd()*296,y:13,vy:Math.min(175,72+time*2),vx:0,passed:false})
-            next=time+Math.max(.37,1-time*.016)
-        }
-        for(const m of mints){
-            if(m.bounced)m.vy+=345*dt
-            m.x+=m.vx*dt
-            m.y+=m.vy*dt
-            if(m.ginger){
-                if(touches(m,bx)){
-                    m.done=true
-                    ignite(m)
-                    if(!lives)return
-                }else if(m.y>236){
-                    score++
-                    m.done=true
-                }
-                continue
-            }
-            if(m.bounced)continue
-            const dx=m.x-bx,d=Math.abs(dx)
-            if(!m.passed&&m.y>=172){
-                m.passed=true
-                if(d<=6){
-                    m.done=true
-                    hit()
-                    if(!lives)return
-                    continue
-                }
-                score++
-            }
-            const width=m.y<176?8:clamp(6+(m.y-182)*.75,6,16)
-            if(m.y>=167&&m.y<227&&d<width+5&&(d>6||m.passed)){
-                const side=Math.sign(dx)||1
-                m.bounced=true
-                if(!m.passed)score++
-                m.x=bx+side*(width+5)
-                m.vx=side*(75+Math.abs(x-old)/dt*.42+rnd()*40)
-                m.vy=-m.vy*(m.y<177?.82:.5)
-            }
-        }
-        mints=mints.filter(m=>!m.done&&m.y<248&&m.x>-10&&m.x<330)
+        if(lives!==previous)hit()
     }
     const sky=c.createLinearGradient(0,0,0,235)
     sky.addColorStop(0,'#060922')
@@ -1747,10 +2164,12 @@ function fizzGame(canvas,best){
     function draw(now){
         let dt=Math.min(.05,(now-last)/1000)
         last=now
-        if(!document.hidden)while(dt>0){
-            const step=Math.min(dt,1/120)
-            update(step)
-            dt-=step
+        if(!document.hidden){
+            acc+=dt
+            while(acc>=1/120){
+                update(1/120)
+                acc-=1/120
+            }
         }
         scenery(now)
         for(const [u,v,w] of pools){
@@ -1786,6 +2205,8 @@ function fizzGame(canvas,best){
         text('BEST '+best,8,gold,1,276)
         for(let i=0;i<3;i++)sprite(heart,133+i*20,5,i<lives?{r:red,w:white}:{r:'#432750',w:'#634072'},2)
         if(state==='playing'&&flash>0)text('-1',145+flash*40,red,1,x)
+        if(state==='over')best=arcade.best(run)
+        if(state==='connecting')text('STARTING RUN...',100,cyan)
         if(state==='ready'||state==='over'){
             const title=state==='ready'?'EXTRA FIZZ, EXTRA SMINT':'BOTTLE BURST!'
             text(title,64,'#b32074',2)
@@ -1798,15 +2219,18 @@ function fizzGame(canvas,best){
             text('< >  /  A D  /  DRAG TO MOVE',122)
             rect(85,141,150,20,'#932045')
             rect(85,139,150,20,red)
+            text((run?.status||arcade.status()).toUpperCase(),174,gold)
+            text('L  LEADERBOARD    ESC  BACK',193,cyan)
             text('ENTER OR TAP TO '+(state==='ready'?'START':'RETRY'),146,ink)
         }
         frame=requestAnimationFrame(draw)
     }
     frame=requestAnimationFrame(draw)
     return {key,stop(){
+        stopped=true
         cancelAnimationFrame(frame)
         canvas.onpointerdown=canvas.onpointermove=canvas.onkeyup=canvas.onblur=null
-        return Math.max(best,score)
+        return best
     }}
 }
 function swingGame(canvas,best){
@@ -1994,6 +2418,7 @@ function swingGame(canvas,best){
             enemies.push({x:x-w*.4,z:z-d*.4,y:deck.top,id,stun:0,hp:2})
         }
         if(n(42)>.58||i===0&&j===1)enemies.push({x:x-pitch/2+12,z,y:0,id:id+'s',stun:0,hp:2})
+        enemies.forEach((e,k)=>e.ranged=n(74+k)<.55||i===0&&j===1)
         const out={x,z,id,shapes,surfaces,points,bars,enemies}
         blocks.set(id,out)
         return out
@@ -2158,6 +2583,7 @@ function swingGame(canvas,best){
     const follow=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt))
     let lean,land,launch,runWeight,grip,air,wallTime,wallNormal,stagger,move,handed,accumulator=0
     function reset(){
+        pulses=[];danger=null;bonus=nextCast=0
         accumulator=0
         p={x:1,y:66,z:-32,vx:0,vy:1,vz:25,yaw:0}
         age=distance=foes=inv=hit=turn=ttl=impact=tilt=walk=0
@@ -2237,7 +2663,8 @@ function swingGame(canvas,best){
             e.stun=age+.78
             if(e.hp<=0){
                 defeated.add(e.id);foes++
-                say('K.O.  +100')
+                if(e.ranged)bonus+=50
+                say(e.ranged?'K.O.  +150':'K.O.  +100')
                 e.down=age+.42
                 p.vy=max(p.vy,type==='x'?8:3)
             }else say('HIT',.4)
@@ -2330,6 +2757,78 @@ function swingGame(canvas,best){
         distance+=hypot(p.x-old.x,p.z-old.z)
         walk+=dt*min(19,hypot(p.vx,p.vz,wall?p.vy:0))*1.24
     }
+    let pulses=[],bonus=0,nextCast=0,danger=null
+    function damage(){
+        if(inv||dash||mode!=='run')return
+        inv=1.5;stagger=.32;health--;p.vy=6;say('HIT  -1')
+        p.vx-=sin(p.yaw)*7;p.vz-=cos(p.yaw)*7
+        if(!health){mode='over';best=max(best,points());release();keys.clear()}
+    }
+    function popPulse(o){
+        for(let j=0;j<9;j++)sparks.push({x:o.x,y:o.y,z:o.z,vx:sin(j*2.4)*7,vy:3+j*.6,vz:cos(j*2.4)*7,life:.25,col:j%2?'#c891ff':white})
+    }
+    function ranged(dt){
+        if(age<15)return
+        const tier=age<45?0:age<90?1:age<180?2:3
+        const warning=[1.5,1.2,1,.8][tier],period=[5,4,3,2.5][tier]
+        let candidate=null,closest=Infinity
+        for(const e of crooks){
+            if(!e.ranged||defeated.has(e.id)||e.stun>age)continue
+            const d=hypot(e.x-p.x,e.y-p.y,e.z-p.z)
+            if(d<6||d>76||d>=closest)continue
+            if(clearPath({x:e.x,y:e.y+1.6,z:e.z})){candidate=e;closest=d}
+        }
+        if(danger){
+            const e=danger.e
+            if(e.stun>age||defeated.has(e.id)||inv||!crooks.includes(e)||hypot(e.x-p.x,e.y-p.y,e.z-p.z)<5||!clearPath({x:e.x,y:e.y+1.6,z:e.z})){
+                danger=null
+                nextCast=age+.4
+            }else if(age>=danger.at){
+                const dx=p.x-e.x,dy=p.y-e.y-.4,dz=p.z-e.z
+                const scale=(27+tier*4)/hypot(dx,dy,dz)
+                pulses.push({x:e.x,y:e.y+1.6,z:e.z,vx:dx*scale,vy:dy*scale,vz:dz*scale,life:3})
+                danger=null
+                nextCast=age+period-warning
+            }
+        }else if(!inv&&candidate&&age>=nextCast&&pulses.length<(tier<2?1:2)){
+            danger={e:candidate,at:age+warning,warning}
+        }
+        for(const o of pulses){
+            const x=o.x+o.vx*dt,y=o.y+o.vy*dt,z=o.z+o.vz*dt
+            o.life-=dt
+            const blocked=solid.some(s=>occludes(s,o.x,o.y,o.z,x,y,z)||x>s.l&&x<s.r&&z>s.b&&z<s.f&&y>s.y&&y<s.top)
+            o.x=x;o.y=y;o.z=z
+            if(blocked||hypot(x-p.x,y-clamp(y,p.y+.25,p.y+2),z-p.z)<1.08){
+                if(!blocked)damage()
+                popPulse(o);o.life=0
+            }
+        }
+        pulses=pulses.filter(o=>o.life>0)
+    }
+    function drawPulses(){
+        for(const o of pulses)for(let j=7;j>=0;j--){
+            const q=view(o.x-o.vx*.016*j,o.y-o.vy*.016*j,o.z-o.vz*.016*j)
+            if(!visible(q))continue
+            const r=max(1,round(clamp(F/q.d*.46,2,8)*(1-j/9)))
+            rect(q.x-r,q.y-r,r*2,r*2,j>3?'#9846ef':'#ff5fc5')
+            if(!j)rect(q.x-r/2,q.y-r/2,r,r,white)
+        }
+        if(mode!=='run')return
+        if(inv>1.28){
+            rect(0,23,W,3,red);rect(0,H-29,W,3,red)
+            rect(0,23,3,H-49,red);rect(W-3,23,3,H-49,red)
+        }
+        const threat=danger?.e||pulses[0]
+        if(!threat)return
+        const dx=threat.x-p.x,dz=threat.z-p.z
+        const angle=Math.atan2(dx*cs-dz*sn,dx*sn+dz*cs)
+        const x=mid+sin(angle)*43,y=H*.52-cos(angle)*39
+        const col=danger?yellow:'#ff5fc5'
+        for(let j=0;j<6;j++)stroke(x-sin(angle)*j-j*cos(angle),y+cos(angle)*j-j*sin(angle),x-sin(angle)*j+j*cos(angle),y+cos(angle)*j+j*sin(angle),1,col)
+        rect(mid-44,28,88,16,ink)
+        text(danger?'PULSE LOCK':'DODGE',mid,31,col,1,.5)
+        rect(mid-42,40,danger?84*clamp(1-(danger.at-age)/danger.warning,0,1):84,2,col)
+    }
     function step(dt){
         age+=dt
         inv=max(0,inv-dt);impact=max(0,impact-dt);ttl=max(0,ttl-dt)
@@ -2362,11 +2861,10 @@ function swingGame(canvas,best){
             if(hypot(e.x-p.x,e.z-p.z,e.y-p.y)<4){
                 e.windup=(e.windup||0)+dt
                 if(e.windup<.31)continue
-                inv=1.5;stagger=.32;health--;p.vy=6;say('HIT  -1')
-                p.vx-=sin(p.yaw)*7;p.vz-=cos(p.yaw)*7
-                if(!health){mode='over';best=max(best,points());release();keys.clear()}
+                damage()
             }else e.windup=0
         }
+        if(mode==='run')ranged(dt)
         for(const s of sparks){
             s.x+=s.vx*dt;s.z+=s.vz*dt;s.y+=s.vy*dt
             s.vy-=29*dt;s.life-=dt
@@ -2380,7 +2878,7 @@ function swingGame(canvas,best){
         air=follow(air,clamp(p.vy/23,-1,1),8,dt)
         tilt=follow(tilt,clamp(p.vy*.65,-22,16),3,dt)
     }
-    function points(){return floor(distance)+foes*100}
+    function points(){return floor(distance)+foes*100+bonus}
     function rect(x,y,w,h,col){
         ctx.fillStyle=col;ctx.fillRect(round(x),round(y),round(w),round(h))
     }
@@ -2532,7 +3030,7 @@ function swingGame(canvas,best){
             ctx.save();ctx.translate(round(u+fall*24),round(v+sin(age*5)*k*.35));ctx.scale(k,k)
             ctx.rotate(fall*1.65+recoil*.42-(e.windup||0)*1.15)
             if(fall)ctx.globalAlpha=1-fall
-            sprite(['...kkkkk...','..kkkkkkk..','..rrrrrrr..','..kyykyyk..','...kkkkk...','.kkrrrrrkk.','kkkrrrrrkkk','kkkrrrrrkkk','kkkrrrrrkkk','yykkkkkkkyy','..kkk.kkk..','..kkk.kkk..','..kkk.kkk..','.kkkk.kkkk.'],-5,-7,{k:ink,r:'#b63849',y:yellow})
+            sprite(['...kkkkk...','..kkkkkkk..','..rrrrrrr..','..kyykyyk..','...kkkkk...','.kkrrrrrkk.','kkkrrrrrkkk','kkkrrrrrkkk','kkkrrrrrkkk','yykkkkkkkyy','..kkk.kkk..','..kkk.kkk..','..kkk.kkk..','.kkkk.kkkk.'],-5,-7,{k:ink,r:e.ranged?'#ab5afe':'#b63849',y:e.ranged?'#83ffff':yellow})
             if(e.windup){
                 const d=u<mid?1:-1
                 stroke(d*4,-1,d*(5+min(6,e.windup*25)),-3,3,ink)
@@ -2549,7 +3047,7 @@ function swingGame(canvas,best){
             }
             if(fall)continue
             const range=hypot(e.x-p.x,e.y-p.y,e.z-p.z)
-            const msg=e.windup?'DODGE':e===target?(range<=16?'Z / X':range<=52?'X / C':'C WEB'):e.stun>age?'STUN':'!'
+            const msg=danger?.e===e?'PULSE':e.windup?'DODGE':e===target?(range<=16?'Z / X':range<=52?'X / C':'C WEB'):e.stun>age?'STUN':'!'
             if(e===cast&&hit>.08){
                 const hand=view(p.x,p.y+1.7,p.z)
                 const t=clamp((move.duration-hit)/move.contact,0,1)
@@ -2583,7 +3081,7 @@ function swingGame(canvas,best){
             const color=b.bars.length?yellow:'#786489'
             rect(cx+(dx-27)*scale,cy-(dz+27)*scale,54*scale,54*scale,color)
         }
-        for(const e of crooks)if(!defeated.has(e.id))rect(cx+(e.x-p.x)*scale-1,cy-(e.z-p.z)*scale-1,3,3,red)
+        for(const e of crooks)if(!defeated.has(e.id))rect(cx+(e.x-p.x)*scale-1,cy-(e.z-p.z)*scale-1,3,3,e.ranged?'#d187ff':red)
         stroke(cx,cy,cx+sn*9,cy-cs*9,2,mint)
         if(web){
             const x=cx+(web.x-p.x)*scale,y=cy-(web.z-p.z)*scale
@@ -2662,7 +3160,7 @@ function swingGame(canvas,best){
             if(!held)aim=choose()
         }
         if(mode==='run'||drawnMode!==mode){
-            world();boostLines();actors();ui()
+            world();boostLines();actors();drawPulses();ui()
             drawnMode=mode
         }
         frame=requestAnimationFrame(draw)
@@ -2830,7 +3328,7 @@ function installShell(){
         button.textContent='← Back'
         button.setAttribute('aria-label','Back to terminal')
         screen.focus()
-        game=swing?swingGame(city,cityBest):fizzGame(canvas,best)
+        game=swing?swingGame(city,cityBest):fizzGame(canvas,arcade.best(),arcade)
     }
     function back(){
         if(!game)return closeShell()
@@ -2847,6 +3345,7 @@ function installShell(){
         input.focus()
         follow()
     }
+    const arcade=installArcade({print,input,form,log,follow,play,back,shell})
     const commands=[
         ['help','List every command.',help],
         ['labs','List labs and exercise counts.',()=>order.forEach((n,i)=>print((i+1)+' · '+groups[n][0]+' ('+groups[n][2].length+')'))],
@@ -2862,7 +3361,7 @@ function installShell(){
         ['kill','Remove all floating penguins.',()=>{$('#depths').replaceChildren();print('Colony cleared.')}],
         ['add [N]','Add penguins, up to 40 total.',add],
         ['pdf','Download the complete Den guide.',pdf],
-        ['game','Play Extra Fizz, Extra Smint.',play],
+        ...arcade.commands,
         ['spiderman','Swing through 3D NYC and fight criminals.',()=>play(true)],
         ['clear','Clear terminal output.',()=>log.replaceChildren()],
         ['exit','Clear and exit the terminal.',()=>{
@@ -2877,6 +3376,7 @@ function installShell(){
     const actions=new Map()
     for(const [syntax,,run] of commands)actions.set(syntax.replace(/ (?:NAME|N|\[).*$/,''),run)
     function closeShell(){
+        arcade.cancel()
         input.blur()
         input.disabled=true
         shell.close()
@@ -2885,11 +3385,13 @@ function installShell(){
         tty.scrollTop=tty.scrollHeight
     }
     tty.onclick=e=>{
-        if(e.target!==input&&window.getSelection().isCollapsed)input.focus()
+        if(!arcade.masked()&&e.target!==input&&window.getSelection().isCollapsed)input.focus()
     }
     input.oninput=follow
     input.onkeydown=e=>{
         if(e.isComposing)return
+        if(arcade.revealing()&&e.key.toLowerCase()==='c'){e.preventDefault();arcade.copy();return}
+        if(arcade.active()&&e.key!=='Enter')return
         if(e.key==='Enter'){
             e.preventDefault()
             e.stopPropagation()
@@ -2908,6 +3410,7 @@ function installShell(){
     }
     form.onsubmit=e=>{
         e.preventDefault()
+        if(arcade.active())return arcade.submitPrompt()
         const raw=input.value
         const entry=print('','entry')
         entry.append(form.firstElementChild.cloneNode(true),document.createTextNode(raw))
@@ -2926,7 +3429,7 @@ function installShell(){
     shell.oncancel=e=>{e.preventDefault();back()}
     shell.onkeydown=e=>{
         e.stopPropagation()
-        if(e.key==='Escape'){e.preventDefault();if(!e.repeat)back();return}
+        if(e.key==='Escape'){e.preventDefault();if(!e.repeat)arcade.active()?arcade.cancel():back();return}
         if(game)return game.key(e)
     }
     document.addEventListener('keydown',e=>{
